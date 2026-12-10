@@ -1,0 +1,34 @@
+using Dumen.Application.Dto;
+
+namespace Dumen.Application.Servisler;
+
+public interface IKimlikServisi
+{
+    /// <summary>Başarılıysa oturumu başlatır. Hatalı girişlerde hesap kilitlenir.</summary>
+    Task<GirisSonucu> GirisYapAsync(string kullaniciAdi, string sifre, CancellationToken ct = default);
+    Task<GirisSonucu> WindowsIleGirisYapAsync(string windowsHesabi, CancellationToken ct = default);
+    Task SifreDegistirAsync(string eskiSifre, string yeniSifre, CancellationToken ct = default);
+}
+
+public interface IProjeServisi
+{
+    Task<IReadOnlyList<ProjeOzetDto>> ListeleAsync(bool arsivDahil = false, CancellationToken ct = default);
+    Task<ProjeDetayDto?> GetirAsync(int id, CancellationToken ct = default);
+    Task<int> KaydetAsync(ProjeKaydetDto dto, CancellationToken ct = default);
+    Task ArsivleAsync(int id, bool arsiv, CancellationToken ct = default);
+}
+
+public interface IGorevServisi
+{
+    Task<IReadOnlyList<GorevOzetDto>> ProjeGorevleriAsync(int projeId, CancellationToken ct = default);
+    Task<IReadOnlyList<GorevOzetDto>> BanaAtananlarAsync(bool sadeceAcik = true, CancellationToken ct = default);
+    Task<GorevOzetDto?> GetirAsync(int id, CancellationToken ct = default);
+    Task<int> KaydetAsync(GorevKaydetDto dto, CancellationToken ct = default);
+    Task SilAsync(int id, CancellationToken ct = default);
+}
+
+public interface IVeritabaniHazirlayici
+{
+    /// <summary>Migration'ları uygular ve ilk verileri (roller, yetkiler, yönetici) ekler.</summary>
+    Task HazirlaAsync(CancellationToken ct = default);
+}

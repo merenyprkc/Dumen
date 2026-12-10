@@ -1,0 +1,11 @@
+<Project>
+  <!-- src altındaki tüm projeler için ortak ayarlar -->
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Company>Dümen</Company>
+    <Product>Dümen</Product>
+    <NeutralLanguage>tr-TR</NeutralLanguage>
+  </PropertyGroup>
+</Project>

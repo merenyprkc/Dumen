@@ -424,3 +424,10 @@ FodyWeavers.xsd
 
 # Official VS Code C# Dev Kit Extension exclusion
 #*.lscache
+
+# Dumen
+appsettings.Local.json
+.env
+# Ilk acilan eski .NET Framework projesi (kullanilmiyor)
+/Dumen/
+

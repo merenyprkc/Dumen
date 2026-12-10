@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Dumen.Domain/Dumen.Domain.csproj" />
+    <Project Path="src/Dumen.Application/Dumen.Application.csproj" />
+    <Project Path="src/Dumen.Infrastructure/Dumen.Infrastructure.csproj" />
+    <Project Path="src/Dumen.AI/Dumen.AI.csproj" />
+    <Project Path="src/Dumen.WinForms/Dumen.WinForms.csproj" />
+  </Folder>
+  <Folder Name="/test/">
+    <Project Path="src/Dumen.Tests/Dumen.Tests.csproj" />
+  </Folder>
+</Solution>

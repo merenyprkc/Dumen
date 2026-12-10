@@ -428,6 +428,4 @@ FodyWeavers.xsd
 # Dumen
 appsettings.Local.json
 .env
-# Ilk acilan eski .NET Framework projesi (kullanilmiyor)
-/Dumen/
 

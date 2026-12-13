@@ -36,7 +36,7 @@ namespace Dumen.WinForms.Formlar
             //
             // lblAltBaslik
             //
-            this.lblAltBaslik.Appearance.ForeColor = System.Drawing.Color.Gray;
+            this.lblAltBaslik.Appearance.ForeColor = Dumen.WinForms.Marka.SoluMetin;
             this.lblAltBaslik.Appearance.Options.UseForeColor = true;
             this.lblAltBaslik.Location = new System.Drawing.Point(42, 72);
             this.lblAltBaslik.Name = "lblAltBaslik";
@@ -81,7 +81,7 @@ namespace Dumen.WinForms.Formlar
             //
             // lblHata
             //
-            this.lblHata.Appearance.ForeColor = System.Drawing.Color.Firebrick;
+            this.lblHata.Appearance.ForeColor = Dumen.WinForms.Marka.Bordo;
             this.lblHata.Appearance.Options.UseForeColor = true;
             this.lblHata.Appearance.Options.UseTextOptions = true;
             this.lblHata.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;

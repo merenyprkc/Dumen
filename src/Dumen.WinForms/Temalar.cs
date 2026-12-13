@@ -5,11 +5,12 @@ namespace Dumen.WinForms;
 /// <summary>Seçilebilir temalar. Anahtar, kullanıcının kaydına yazılan kısa addır.</summary>
 internal static class Temalar
 {
-    public const string Varsayilan = "WXI";
+    public const string Varsayilan = "Dumen";
 
     public static readonly IReadOnlyList<(string Anahtar, string Ad)> Liste =
     [
-        ("WXI", "Açık (varsayılan)"),
+        ("Dumen", "Dümen (varsayılan)"),
+        ("WXI", "Açık"),
         ("Office2019Colorful", "Office 2019 renkli"),
         ("Office2019White", "Office 2019 beyaz"),
         ("Office2019DarkGray", "Office 2019 koyu gri"),
@@ -35,6 +36,8 @@ internal static class Temalar
             _ => SkinStyle.WXI,
         };
         UserLookAndFeel.Default.SetSkinStyle(stil);
+        // "Dumen" teması: açık WXI zemini; marka renkleri üst çubuk, kartlar ve vurgularda elle verilir
+        // (SkinMaskColor WXI'de bütün kaplamayı soluk bırakıyordu).
         Gecerli = anahtar;
     }
 }

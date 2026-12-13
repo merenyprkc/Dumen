@@ -87,7 +87,7 @@ public sealed class AnaPanelModulu : XtraUserControl, IYenilenebilir
         _lblGeciken.Text = p.Kartlar.GecikenGorev.ToString();
         _lblBiten.Text = p.Kartlar.BuHaftaBiten.ToString();
         _lblAktif.Text = p.Kartlar.AktifProje.ToString();
-        _lblGeciken.Appearance.ForeColor = p.Kartlar.GecikenGorev > 0 ? DXSkinColors.ForeColors.Critical : Color.Empty;
+        _lblGeciken.Appearance.ForeColor = p.Kartlar.GecikenGorev > 0 ? Marka.Uyari : Marka.Yesil;
 
         _gridProjeler.DataSource = p.Projeler;
         _gridEkipler.DataSource = p.Ekipler;
@@ -165,7 +165,7 @@ public sealed class AnaPanelModulu : XtraUserControl, IYenilenebilir
         _lblSelam.Appearance.Options.UseFont = true;
         _lblSelam.Location = new Point(6, 2);
 
-        _lblOzet.Appearance.ForeColor = Color.Gray;
+        _lblOzet.Appearance.ForeColor = Marka.SoluMetin;
         _lblOzet.Appearance.Options.UseForeColor = true;
         _lblOzet.Location = new Point(8, 36);
 
@@ -196,13 +196,17 @@ public sealed class AnaPanelModulu : XtraUserControl, IYenilenebilir
         var kart = new GroupControl { Dock = DockStyle.Fill, Margin = new Padding(4), ShowCaption = false };
 
         var lblBaslik = new LabelControl { Text = baslik, Location = new Point(12, 10) };
-        lblBaslik.Appearance.ForeColor = Color.Gray;
+        lblBaslik.Appearance.ForeColor = Marka.SoluMetin;
         lblBaslik.Appearance.Options.UseForeColor = true;
 
         sayi.Text = "–";
         sayi.Location = new Point(12, 32);
         sayi.Appearance.Font = new Font("Segoe UI Semibold", 22f);
+        sayi.Appearance.ForeColor = Marka.Yesil;
         sayi.Appearance.Options.UseFont = true;
+        sayi.Appearance.Options.UseForeColor = true;
+        kart.Appearance.BackColor = Marka.KremAcik;
+        kart.Appearance.Options.UseBackColor = true;
 
         kart.Controls.AddRange([lblBaslik, sayi]);
         if (tikla is not null)
@@ -249,7 +253,7 @@ public sealed class AnaPanelModulu : XtraUserControl, IYenilenebilir
         {
             if (e.Column.FieldName == "BitisTarihi" &&
                 gv.GetRow(e.RowHandle) is ProjeOzetDto { BitisTarihi: { } t, TamamlanmaYuzde: < 100 } && t.Date < DateTime.Today)
-                e.Appearance.ForeColor = DXSkinColors.ForeColors.Critical;
+                e.Appearance.ForeColor = Marka.Uyari;
         };
         gv.DoubleClick += (_, _) => ProjelereGit();
     }
@@ -280,7 +284,7 @@ public sealed class AnaPanelModulu : XtraUserControl, IYenilenebilir
         gv.RowStyle += (_, e) =>
         {
             if (gv.GetRow(e.RowHandle) is GorevOzetDto { GeciktiMi: true })
-                e.Appearance.ForeColor = DXSkinColors.ForeColors.Critical;
+                e.Appearance.ForeColor = Marka.Uyari;
         };
         gv.DoubleClick += (_, _) => GorevlereGit();
     }

@@ -15,251 +15,241 @@ namespace Dumen.WinForms.Formlar
 
         private void InitializeComponent()
         {
-            this.components = new System.ComponentModel.Container();
-            this.pnlUst = new DevExpress.XtraEditors.PanelControl();
-            this.lblBaslik = new DevExpress.XtraEditors.LabelControl();
-            this.lblKullanici = new DevExpress.XtraEditors.LabelControl();
-            this.btnAsistan = new DevExpress.XtraEditors.SimpleButton();
-            this.btnAyarlar = new DevExpress.XtraEditors.SimpleButton();
-            this.accordion = new DevExpress.XtraBars.Navigation.AccordionControl();
-            this.aceCalismaAlani = new DevExpress.XtraBars.Navigation.AccordionControlElement();
-            this.aceAnaSayfa = new DevExpress.XtraBars.Navigation.AccordionControlElement();
-            this.aceProjeler = new DevExpress.XtraBars.Navigation.AccordionControlElement();
-            this.aceGorevler = new DevExpress.XtraBars.Navigation.AccordionControlElement();
-            this.aceTakvim = new DevExpress.XtraBars.Navigation.AccordionControlElement();
-            this.aceZaman = new DevExpress.XtraBars.Navigation.AccordionControlElement();
-            this.aceRaporlarGrup = new DevExpress.XtraBars.Navigation.AccordionControlElement();
-            this.aceRaporlar = new DevExpress.XtraBars.Navigation.AccordionControlElement();
-            this.aceYonetim = new DevExpress.XtraBars.Navigation.AccordionControlElement();
-            this.aceKullanicilar = new DevExpress.XtraBars.Navigation.AccordionControlElement();
-            this.aceAiAyarlari = new DevExpress.XtraBars.Navigation.AccordionControlElement();
-            this.documentManager = new DevExpress.XtraBars.Docking2010.DocumentManager(this.components);
-            this.tabbedView = new DevExpress.XtraBars.Docking2010.Views.Tabbed.TabbedView(this.components);
-            this.dockManager = new DevExpress.XtraBars.Docking.DockManager(this.components);
-            this.dpAsistan = new DevExpress.XtraBars.Docking.DockPanel();
-            this.dpAsistanIcerik = new DevExpress.XtraBars.Docking.ControlContainer();
-            this.aiChat = new DevExpress.AIIntegration.WinForms.Chat.AIChatControl();
-            ((System.ComponentModel.ISupportInitialize)(this.pnlUst)).BeginInit();
-            this.pnlUst.SuspendLayout();
-            ((System.ComponentModel.ISupportInitialize)(this.accordion)).BeginInit();
-            ((System.ComponentModel.ISupportInitialize)(this.documentManager)).BeginInit();
-            ((System.ComponentModel.ISupportInitialize)(this.tabbedView)).BeginInit();
-            ((System.ComponentModel.ISupportInitialize)(this.dockManager)).BeginInit();
-            this.dpAsistan.SuspendLayout();
-            this.dpAsistanIcerik.SuspendLayout();
-            this.SuspendLayout();
-            //
+            components = new System.ComponentModel.Container();
+            pnlUst = new DevExpress.XtraEditors.PanelControl();
+            lblBaslik = new DevExpress.XtraEditors.LabelControl();
+            lblKullanici = new DevExpress.XtraEditors.LabelControl();
+            btnAsistan = new DevExpress.XtraEditors.SimpleButton();
+            btnAyarlar = new DevExpress.XtraEditors.SimpleButton();
+            accordion = new DevExpress.XtraBars.Navigation.AccordionControl();
+            aceCalismaAlani = new DevExpress.XtraBars.Navigation.AccordionControlElement();
+            aceAnaSayfa = new DevExpress.XtraBars.Navigation.AccordionControlElement();
+            aceProjeler = new DevExpress.XtraBars.Navigation.AccordionControlElement();
+            aceGorevler = new DevExpress.XtraBars.Navigation.AccordionControlElement();
+            aceTakvim = new DevExpress.XtraBars.Navigation.AccordionControlElement();
+            aceZaman = new DevExpress.XtraBars.Navigation.AccordionControlElement();
+            aceRaporlarGrup = new DevExpress.XtraBars.Navigation.AccordionControlElement();
+            aceRaporlar = new DevExpress.XtraBars.Navigation.AccordionControlElement();
+            aceYonetim = new DevExpress.XtraBars.Navigation.AccordionControlElement();
+            aceKullanicilar = new DevExpress.XtraBars.Navigation.AccordionControlElement();
+            aceAiAyarlari = new DevExpress.XtraBars.Navigation.AccordionControlElement();
+            documentManager = new DevExpress.XtraBars.Docking2010.DocumentManager(components);
+            tabbedView = new DevExpress.XtraBars.Docking2010.Views.Tabbed.TabbedView(components);
+            dockManager = new DevExpress.XtraBars.Docking.DockManager(components);
+            dpAsistan = new DevExpress.XtraBars.Docking.DockPanel();
+            dpAsistanIcerik = new DevExpress.XtraBars.Docking.ControlContainer();
+            aiChat = new DevExpress.AIIntegration.WinForms.Chat.AIChatControl();
+            ((System.ComponentModel.ISupportInitialize)pnlUst).BeginInit();
+            pnlUst.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)accordion).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)documentManager).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)tabbedView).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)dockManager).BeginInit();
+            dpAsistan.SuspendLayout();
+            dpAsistanIcerik.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)aiChat).BeginInit();
+            SuspendLayout();
+            // 
             // pnlUst
-            //
-            this.pnlUst.Controls.Add(this.lblBaslik);
-            this.pnlUst.Controls.Add(this.lblKullanici);
-            this.pnlUst.Controls.Add(this.btnAsistan);
-            this.pnlUst.Controls.Add(this.btnAyarlar);
-            this.pnlUst.Dock = System.Windows.Forms.DockStyle.Top;
-            this.pnlUst.Location = new System.Drawing.Point(0, 0);
-            this.pnlUst.Name = "pnlUst";
-            this.pnlUst.Size = new System.Drawing.Size(1400, 44);
-            this.pnlUst.TabIndex = 0;
-            //
+            // 
+            pnlUst.Controls.Add(lblBaslik);
+            pnlUst.Controls.Add(lblKullanici);
+            pnlUst.Controls.Add(btnAsistan);
+            pnlUst.Controls.Add(btnAyarlar);
+            pnlUst.Dock = DockStyle.Top;
+            pnlUst.Location = new Point(0, 0);
+            pnlUst.Name = "pnlUst";
+            pnlUst.Size = new Size(1400, 44);
+            pnlUst.TabIndex = 0;
+            // 
             // lblBaslik
-            //
-            this.lblBaslik.Appearance.Font = new System.Drawing.Font("Segoe UI Semibold", 13F);
-            this.lblBaslik.Appearance.Options.UseFont = true;
-            this.lblBaslik.Location = new System.Drawing.Point(14, 9);
-            this.lblBaslik.Name = "lblBaslik";
-            this.lblBaslik.Text = "Dümen";
-            //
+            // 
+            lblBaslik.Appearance.Font = new Font("Segoe UI Semibold", 13F);
+            lblBaslik.Appearance.Options.UseFont = true;
+            lblBaslik.Location = new Point(14, 9);
+            lblBaslik.Name = "lblBaslik";
+            lblBaslik.Size = new Size(56, 23);
+            lblBaslik.TabIndex = 0;
+            lblBaslik.Text = "Dümen";
+            // 
             // lblKullanici
-            //
-            this.lblKullanici.Appearance.ForeColor = System.Drawing.Color.Gray;
-            this.lblKullanici.Appearance.Options.UseForeColor = true;
-            this.lblKullanici.Location = new System.Drawing.Point(92, 15);
-            this.lblKullanici.Name = "lblKullanici";
-            this.lblKullanici.Text = "Kullanıcı";
-            //
+            // 
+            lblKullanici.Appearance.Options.UseForeColor = true;
+            lblKullanici.Location = new Point(92, 15);
+            lblKullanici.Name = "lblKullanici";
+            lblKullanici.Size = new Size(37, 13);
+            lblKullanici.TabIndex = 1;
+            lblKullanici.Text = "Kullanıcı";
+            // 
             // btnAsistan
-            //
-            this.btnAsistan.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-            this.btnAsistan.Location = new System.Drawing.Point(1250, 7);
-            this.btnAsistan.Name = "btnAsistan";
-            this.btnAsistan.Size = new System.Drawing.Size(96, 30);
-            this.btnAsistan.TabIndex = 1;
-            this.btnAsistan.Text = "Asistan";
-            this.btnAsistan.ToolTip = "Yapay zeka asistanını aç/kapat (Ctrl+K)";
-            this.btnAsistan.Click += new System.EventHandler(this.btnAsistan_Click);
-            //
+            // 
+            btnAsistan.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            btnAsistan.Location = new Point(1250, 7);
+            btnAsistan.Name = "btnAsistan";
+            btnAsistan.Size = new Size(96, 30);
+            btnAsistan.TabIndex = 1;
+            btnAsistan.Text = "Asistan";
+            btnAsistan.ToolTip = "Yapay zeka asistanını aç/kapat (Ctrl+K)";
+            btnAsistan.Click += btnAsistan_Click;
+            // 
             // btnAyarlar
-            //
-            this.btnAyarlar.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-            this.btnAyarlar.Appearance.Font = new System.Drawing.Font("Segoe UI Symbol", 13F);
-            this.btnAyarlar.Appearance.Options.UseFont = true;
-            this.btnAyarlar.Location = new System.Drawing.Point(1354, 7);
-            this.btnAyarlar.Name = "btnAyarlar";
-            this.btnAyarlar.Size = new System.Drawing.Size(36, 30);
-            this.btnAyarlar.TabIndex = 2;
-            this.btnAyarlar.Text = "⚙";
-            this.btnAyarlar.ToolTip = "Ayarlar";
-            this.btnAyarlar.Click += new System.EventHandler(this.btnAyarlar_Click);
-            //
+            // 
+            btnAyarlar.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            btnAyarlar.Appearance.Font = new Font("Segoe UI Symbol", 13F);
+            btnAyarlar.Appearance.Options.UseFont = true;
+            btnAyarlar.Location = new Point(1354, 7);
+            btnAyarlar.Name = "btnAyarlar";
+            btnAyarlar.Size = new Size(36, 30);
+            btnAyarlar.TabIndex = 2;
+            btnAyarlar.Text = "⚙";
+            btnAyarlar.ToolTip = "Ayarlar";
+            btnAyarlar.Click += btnAyarlar_Click;
+            // 
             // accordion
-            //
-            this.accordion.Dock = System.Windows.Forms.DockStyle.Left;
-            this.accordion.Elements.AddRange(new DevExpress.XtraBars.Navigation.AccordionControlElement[] {
-                this.aceCalismaAlani,
-                this.aceRaporlarGrup,
-                this.aceYonetim});
-            this.accordion.Name = "accordion";
-            this.accordion.ShowFilterControl = DevExpress.XtraBars.Navigation.ShowFilterControl.Always;
-            this.accordion.Size = new System.Drawing.Size(240, 600);
-            this.accordion.ViewType = DevExpress.XtraBars.Navigation.AccordionControlViewType.HamburgerMenu;
-            this.accordion.ElementClick += new DevExpress.XtraBars.Navigation.ElementClickEventHandler(this.accordion_ElementClick);
-            //
+            // 
+            accordion.Dock = DockStyle.Left;
+            accordion.Elements.AddRange(new DevExpress.XtraBars.Navigation.AccordionControlElement[] { aceCalismaAlani, aceRaporlarGrup, aceYonetim });
+            accordion.Location = new Point(0, 44);
+            accordion.Name = "accordion";
+            accordion.ShowFilterControl = DevExpress.XtraBars.Navigation.ShowFilterControl.Always;
+            accordion.Size = new Size(240, 816);
+            accordion.TabIndex = 1;
+            accordion.ViewType = DevExpress.XtraBars.Navigation.AccordionControlViewType.HamburgerMenu;
+            accordion.ElementClick += accordion_ElementClick;
+            // 
             // aceCalismaAlani
-            //
-            this.aceCalismaAlani.Elements.AddRange(new DevExpress.XtraBars.Navigation.AccordionControlElement[] {
-                this.aceAnaSayfa,
-                this.aceProjeler,
-                this.aceGorevler,
-                this.aceTakvim,
-                this.aceZaman});
-            this.aceCalismaAlani.Expanded = true;
-            this.aceCalismaAlani.Name = "aceCalismaAlani";
-            this.aceCalismaAlani.Text = "Çalışma alanı";
-            //
+            // 
+            aceCalismaAlani.Elements.AddRange(new DevExpress.XtraBars.Navigation.AccordionControlElement[] { aceAnaSayfa, aceProjeler, aceGorevler, aceTakvim, aceZaman });
+            aceCalismaAlani.Expanded = true;
+            aceCalismaAlani.Name = "aceCalismaAlani";
+            aceCalismaAlani.Text = "Çalışma alanı";
+            // 
             // aceAnaSayfa
-            //
-            this.aceAnaSayfa.Name = "aceAnaSayfa";
-            this.aceAnaSayfa.Style = DevExpress.XtraBars.Navigation.ElementStyle.Item;
-            this.aceAnaSayfa.Text = "Ana panel";
-            //
+            // 
+            aceAnaSayfa.Name = "aceAnaSayfa";
+            aceAnaSayfa.Style = DevExpress.XtraBars.Navigation.ElementStyle.Item;
+            aceAnaSayfa.Text = "Ana panel";
+            // 
             // aceProjeler
-            //
-            this.aceProjeler.Name = "aceProjeler";
-            this.aceProjeler.Style = DevExpress.XtraBars.Navigation.ElementStyle.Item;
-            this.aceProjeler.Text = "Projeler";
-            //
+            // 
+            aceProjeler.Name = "aceProjeler";
+            aceProjeler.Style = DevExpress.XtraBars.Navigation.ElementStyle.Item;
+            aceProjeler.Text = "Projeler";
+            // 
             // aceGorevler
-            //
-            this.aceGorevler.Name = "aceGorevler";
-            this.aceGorevler.Style = DevExpress.XtraBars.Navigation.ElementStyle.Item;
-            this.aceGorevler.Text = "Görevlerim";
-            //
+            // 
+            aceGorevler.Name = "aceGorevler";
+            aceGorevler.Style = DevExpress.XtraBars.Navigation.ElementStyle.Item;
+            aceGorevler.Text = "Görevlerim";
+            // 
             // aceTakvim
-            //
-            this.aceTakvim.Name = "aceTakvim";
-            this.aceTakvim.Style = DevExpress.XtraBars.Navigation.ElementStyle.Item;
-            this.aceTakvim.Text = "Takvim";
-            //
+            // 
+            aceTakvim.Name = "aceTakvim";
+            aceTakvim.Style = DevExpress.XtraBars.Navigation.ElementStyle.Item;
+            aceTakvim.Text = "Takvim";
+            // 
             // aceZaman
-            //
-            this.aceZaman.Name = "aceZaman";
-            this.aceZaman.Style = DevExpress.XtraBars.Navigation.ElementStyle.Item;
-            this.aceZaman.Text = "Zaman çizelgesi";
-            //
+            // 
+            aceZaman.Name = "aceZaman";
+            aceZaman.Style = DevExpress.XtraBars.Navigation.ElementStyle.Item;
+            aceZaman.Text = "Zaman çizelgesi";
+            // 
             // aceRaporlarGrup
-            //
-            this.aceRaporlarGrup.Elements.AddRange(new DevExpress.XtraBars.Navigation.AccordionControlElement[] {
-                this.aceRaporlar});
-            this.aceRaporlarGrup.Name = "aceRaporlarGrup";
-            this.aceRaporlarGrup.Text = "Raporlar";
-            //
+            // 
+            aceRaporlarGrup.Elements.AddRange(new DevExpress.XtraBars.Navigation.AccordionControlElement[] { aceRaporlar });
+            aceRaporlarGrup.Name = "aceRaporlarGrup";
+            aceRaporlarGrup.Text = "Raporlar";
+            // 
             // aceRaporlar
-            //
-            this.aceRaporlar.Name = "aceRaporlar";
-            this.aceRaporlar.Style = DevExpress.XtraBars.Navigation.ElementStyle.Item;
-            this.aceRaporlar.Text = "Hazır raporlar";
-            //
+            // 
+            aceRaporlar.Name = "aceRaporlar";
+            aceRaporlar.Style = DevExpress.XtraBars.Navigation.ElementStyle.Item;
+            aceRaporlar.Text = "Hazır raporlar";
+            // 
             // aceYonetim
-            //
-            this.aceYonetim.Elements.AddRange(new DevExpress.XtraBars.Navigation.AccordionControlElement[] {
-                this.aceKullanicilar,
-                this.aceAiAyarlari});
-            this.aceYonetim.Name = "aceYonetim";
-            this.aceYonetim.Text = "Yönetim";
-            //
+            // 
+            aceYonetim.Elements.AddRange(new DevExpress.XtraBars.Navigation.AccordionControlElement[] { aceKullanicilar, aceAiAyarlari });
+            aceYonetim.Name = "aceYonetim";
+            aceYonetim.Text = "Yönetim";
+            // 
             // aceKullanicilar
-            //
-            this.aceKullanicilar.Name = "aceKullanicilar";
-            this.aceKullanicilar.Style = DevExpress.XtraBars.Navigation.ElementStyle.Item;
-            this.aceKullanicilar.Text = "Kullanıcılar ve roller";
-            //
+            // 
+            aceKullanicilar.Name = "aceKullanicilar";
+            aceKullanicilar.Style = DevExpress.XtraBars.Navigation.ElementStyle.Item;
+            aceKullanicilar.Text = "Kullanıcılar ve roller";
+            // 
             // aceAiAyarlari
-            //
-            this.aceAiAyarlari.Name = "aceAiAyarlari";
-            this.aceAiAyarlari.Style = DevExpress.XtraBars.Navigation.ElementStyle.Item;
-            this.aceAiAyarlari.Text = "AI ayarları";
-            //
+            // 
+            aceAiAyarlari.Name = "aceAiAyarlari";
+            aceAiAyarlari.Style = DevExpress.XtraBars.Navigation.ElementStyle.Item;
+            aceAiAyarlari.Text = "AI ayarları";
+            // 
             // documentManager
-            //
-            this.documentManager.MdiParent = this;
-            this.documentManager.View = this.tabbedView;
-            this.documentManager.ViewCollection.AddRange(new DevExpress.XtraBars.Docking2010.Views.BaseView[] {
-                this.tabbedView});
-            //
+            // 
+            documentManager.MdiParent = this;
+            documentManager.View = tabbedView;
+            documentManager.ViewCollection.AddRange(new DevExpress.XtraBars.Docking2010.Views.BaseView[] { tabbedView });
+            // 
             // dockManager
-            //
-            this.dockManager.Form = this;
-            this.dockManager.RootPanels.AddRange(new DevExpress.XtraBars.Docking.DockPanel[] {
-                this.dpAsistan});
-            this.dockManager.TopZIndexControls.AddRange(new string[] {
-                "DevExpress.XtraBars.BarDockControl",
-                "DevExpress.XtraBars.StandaloneBarDockControl",
-                "System.Windows.Forms.MenuStrip",
-                "System.Windows.Forms.StatusStrip",
-                "System.Windows.Forms.StatusBar",
-                "DevExpress.XtraBars.Ribbon.RibbonStatusBar",
-                "DevExpress.XtraBars.Ribbon.RibbonControl",
-                "DevExpress.XtraBars.Navigation.OfficeNavigationBar",
-                "DevExpress.XtraBars.Navigation.TileNavPane",
-                "DevExpress.XtraBars.TabFormControl",
-                "DevExpress.XtraBars.FluentDesignSystem.FluentDesignFormControl",
-                "DevExpress.XtraBars.ToolbarForm.ToolbarFormControl"});
-            //
+            // 
+            dockManager.Form = this;
+            dockManager.RootPanels.AddRange(new DevExpress.XtraBars.Docking.DockPanel[] { dpAsistan });
+            dockManager.TopZIndexControls.AddRange(new string[] { "DevExpress.XtraBars.BarDockControl", "DevExpress.XtraBars.StandaloneBarDockControl", "System.Windows.Forms.MenuStrip", "System.Windows.Forms.StatusStrip", "System.Windows.Forms.StatusBar", "DevExpress.XtraBars.Ribbon.RibbonStatusBar", "DevExpress.XtraBars.Ribbon.RibbonControl", "DevExpress.XtraBars.Navigation.OfficeNavigationBar", "DevExpress.XtraBars.Navigation.TileNavPane", "DevExpress.XtraBars.TabFormControl", "DevExpress.XtraBars.FluentDesignSystem.FluentDesignFormControl", "DevExpress.XtraBars.ToolbarForm.ToolbarFormControl", "DevExpress.XtraEditors.PanelControl" });
+            // 
             // dpAsistan
-            //
-            this.dpAsistan.Controls.Add(this.dpAsistanIcerik);
-            this.dpAsistan.Dock = DevExpress.XtraBars.Docking.DockingStyle.Right;
-            this.dpAsistan.ID = new System.Guid("6f1b6f3e-5a8e-4d1c-9a51-2a3c9d0e7b11");
-            this.dpAsistan.Name = "dpAsistan";
-            this.dpAsistan.OriginalSize = new System.Drawing.Size(380, 200);
-            this.dpAsistan.Size = new System.Drawing.Size(380, 600);
-            this.dpAsistan.Text = "Dümen Asistanı";
-            //
+            // 
+            dpAsistan.Controls.Add(dpAsistanIcerik);
+            dpAsistan.Dock = DevExpress.XtraBars.Docking.DockingStyle.Right;
+            dpAsistan.ID = new Guid("6f1b6f3e-5a8e-4d1c-9a51-2a3c9d0e7b11");
+            dpAsistan.Location = new Point(1020, 0);
+            dpAsistan.Name = "dpAsistan";
+            dpAsistan.OriginalSize = new Size(380, 200);
+            dpAsistan.Size = new Size(380, 860);
+            dpAsistan.Text = "Dümen Asistanı";
+            // 
             // dpAsistanIcerik
-            //
-            this.dpAsistanIcerik.Controls.Add(this.aiChat);
-            this.dpAsistanIcerik.Name = "dpAsistanIcerik";
-            this.dpAsistanIcerik.Size = new System.Drawing.Size(372, 570);
-            //
+            // 
+            dpAsistanIcerik.Controls.Add(aiChat);
+            dpAsistanIcerik.Location = new Point(4, 26);
+            dpAsistanIcerik.Name = "dpAsistanIcerik";
+            dpAsistanIcerik.Size = new Size(373, 831);
+            dpAsistanIcerik.TabIndex = 0;
+            // 
             // aiChat
-            //
-            this.aiChat.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.aiChat.Name = "aiChat";
-            this.aiChat.Size = new System.Drawing.Size(372, 570);
-            //
+            // 
+            aiChat.Appearance.BackColor = Color.FromArgb(240, 240, 240);
+            aiChat.Appearance.Options.UseBackColor = true;
+            aiChat.Dock = DockStyle.Fill;
+            aiChat.Location = new Point(0, 0);
+            aiChat.Name = "aiChat";
+            aiChat.Size = new Size(373, 831);
+            aiChat.TabIndex = 0;
+            // 
             // AnaForm
-            //
-            this.AutoScaleDimensions = new System.Drawing.SizeF(7F, 15F);
-            this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
-            this.ClientSize = new System.Drawing.Size(1400, 860);
-            this.Controls.Add(this.accordion);
-            this.Controls.Add(this.dpAsistan);
-            this.Controls.Add(this.pnlUst);
-            this.IsMdiContainer = true;
-            this.Name = "AnaForm";
-            this.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
-            this.Text = "Dümen";
-            this.WindowState = System.Windows.Forms.FormWindowState.Maximized;
-            ((System.ComponentModel.ISupportInitialize)(this.pnlUst)).EndInit();
-            this.pnlUst.ResumeLayout(false);
-            this.pnlUst.PerformLayout();
-            ((System.ComponentModel.ISupportInitialize)(this.accordion)).EndInit();
-            ((System.ComponentModel.ISupportInitialize)(this.documentManager)).EndInit();
-            ((System.ComponentModel.ISupportInitialize)(this.tabbedView)).EndInit();
-            ((System.ComponentModel.ISupportInitialize)(this.dockManager)).EndInit();
-            this.dpAsistan.ResumeLayout(false);
-            this.dpAsistanIcerik.ResumeLayout(false);
-            this.ResumeLayout(false);
+            // 
+            Appearance.Options.UseFont = true;
+            AutoScaleDimensions = new SizeF(7F, 15F);
+            AutoScaleMode = AutoScaleMode.Font;
+            ClientSize = new Size(1400, 860);
+            Controls.Add(accordion);
+            Controls.Add(dpAsistan);
+            Controls.Add(pnlUst);
+            IsMdiContainer = true;
+            Name = "AnaForm";
+            StartPosition = FormStartPosition.CenterScreen;
+            Text = "Dümen";
+            WindowState = FormWindowState.Maximized;
+            ((System.ComponentModel.ISupportInitialize)pnlUst).EndInit();
+            pnlUst.ResumeLayout(false);
+            pnlUst.PerformLayout();
+            ((System.ComponentModel.ISupportInitialize)accordion).EndInit();
+            ((System.ComponentModel.ISupportInitialize)documentManager).EndInit();
+            ((System.ComponentModel.ISupportInitialize)tabbedView).EndInit();
+            ((System.ComponentModel.ISupportInitialize)dockManager).EndInit();
+            dpAsistan.ResumeLayout(false);
+            dpAsistanIcerik.ResumeLayout(false);
+            ((System.ComponentModel.ISupportInitialize)aiChat).EndInit();
+            ResumeLayout(false);
         }
 
         #endregion

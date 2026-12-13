@@ -41,6 +41,6 @@ public partial class AnaSayfaModulu : XtraUserControl, IYenilenebilir
     private void GecikenleriBoya(object? sender, RowStyleEventArgs e)
     {
         if (gridView.GetRow(e.RowHandle) is GorevOzetDto { GeciktiMi: true })
-            e.Appearance.ForeColor = DevExpress.LookAndFeel.DXSkinColors.ForeColors.Critical;
+            e.Appearance.ForeColor = Marka.Uyari;
     }
 }

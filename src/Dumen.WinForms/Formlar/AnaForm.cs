@@ -23,6 +23,13 @@ public partial class AnaForm : XtraForm
         InitializeComponent();
 
         lblKullanici.Text = _oturum.AdSoyad;
+
+        // Üst çubuk marka renginde: yeşil zemin, krem yazı
+        pnlUst.Appearance.BackColor = Marka.Yesil;
+        pnlUst.Appearance.Options.UseBackColor = true;
+        pnlUst.BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder;
+        lblBaslik.Appearance.ForeColor = Marka.Krem;
+        lblKullanici.Appearance.ForeColor = Marka.Krem;
         aceYonetim.Visible = _oturum.YetkisiVarMi(Yetkiler.KullaniciYonet);
         btnAsistan.Enabled = _oturum.YetkisiVarMi(Yetkiler.AiKullan);
         dpAsistan.Visibility = btnAsistan.Enabled

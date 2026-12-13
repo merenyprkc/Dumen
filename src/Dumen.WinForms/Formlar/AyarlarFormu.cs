@@ -84,7 +84,7 @@ public sealed class AyarlarFormu : XtraForm
             Text = "Değiştirmek için appsettings.json'daki \"Ai\" bölümünü düzenleyin.",
             Location = new Point(14, 126), AutoSizeMode = LabelAutoSizeMode.None, Size = new Size(408, 18),
         };
-        not.Appearance.ForeColor = Color.Gray;
+        not.Appearance.ForeColor = Marka.SoluMetin;
         not.Appearance.Options.UseForeColor = true;
         g.Controls.Add(not);
         return g;
@@ -136,7 +136,7 @@ internal sealed class SifreDegistirFormu : XtraForm
         Satir("Yeni şifre (tekrar)", _tekrar, 124);
 
         _hata.Location = new Point(20, 180);
-        _hata.Appearance.ForeColor = Color.Firebrick;
+        _hata.Appearance.ForeColor = Marka.Bordo;
         _hata.Appearance.Options.UseForeColor = true;
         Controls.Add(_hata);
 

@@ -106,7 +106,7 @@ public sealed class VeritabaniHazirlayici(
             {
                 Ad = "Yerel Ollama",
                 Tur = AiSaglayiciTuru.Ollama,
-                Model = "llama3",
+                Model = "qwen2.5-coder:7b",
                 Endpoint = "http://localhost:11434",
                 VarsayilanMi = true,
             });

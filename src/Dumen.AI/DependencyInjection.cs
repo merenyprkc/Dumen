@@ -36,7 +36,9 @@ public static class DependencyInjection
         services.AddSingleton(sp => new DumenAsistanIstemcisi(
             sp.GetRequiredService<IChatClient>(),
             sp.GetRequiredService<AsistanAraclari>(),
-            VarsayilanSistemPromptu));
+            VarsayilanSistemPromptu,
+            sp.GetRequiredService<IOptions<AiAyarlari>>(),
+            sp.GetService<Microsoft.Extensions.Logging.ILogger<DumenAsistanIstemcisi>>()));
 
         return services;
     }

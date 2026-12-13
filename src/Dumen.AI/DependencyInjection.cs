@@ -14,6 +14,7 @@ public static class DependencyInjection
     public static IServiceCollection AddDumenAI(this IServiceCollection services)
     {
         services.AddTransient<AsistanAraclari>();
+        services.AddTransient<GunlukOzetServisi>();
 
         services.AddSingleton<IChatClient>(sp =>
         {

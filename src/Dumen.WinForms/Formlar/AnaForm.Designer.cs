@@ -189,7 +189,7 @@ namespace Dumen.WinForms.Formlar
             //
             this.aceAnaSayfa.Name = "aceAnaSayfa";
             this.aceAnaSayfa.Style = DevExpress.XtraBars.Navigation.ElementStyle.Item;
-            this.aceAnaSayfa.Text = "Benim işlerim";
+            this.aceAnaSayfa.Text = "Ana panel";
             //
             // aceProjeler
             //
@@ -201,7 +201,7 @@ namespace Dumen.WinForms.Formlar
             //
             this.aceGorevler.Name = "aceGorevler";
             this.aceGorevler.Style = DevExpress.XtraBars.Navigation.ElementStyle.Item;
-            this.aceGorevler.Text = "Görevler";
+            this.aceGorevler.Text = "Görevlerim";
             //
             // aceTakvim
             //

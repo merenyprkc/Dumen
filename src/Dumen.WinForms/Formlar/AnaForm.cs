@@ -35,7 +35,7 @@ public partial class AnaForm : RibbonForm
     protected override void OnShown(EventArgs e)
     {
         base.OnShown(e);
-        ModulAc<AnaSayfaModulu>("Benim işlerim");
+        ModulAc<AnaPanelModulu>("Ana panel");
     }
 
     /// <summary>Modülü yeni sekmede açar; zaten açıksa o sekmeye geçer.</summary>
@@ -60,8 +60,9 @@ public partial class AnaForm : RibbonForm
         if (e.Element.Style != ElementStyle.Item) return;
         switch (e.Element.Name)
         {
-            case nameof(aceAnaSayfa): ModulAc<AnaSayfaModulu>("Benim işlerim"); break;
+            case nameof(aceAnaSayfa): ModulAc<AnaPanelModulu>("Ana panel"); break;
             case nameof(aceProjeler): ModulAc<ProjeListesiModulu>("Projeler"); break;
+            case nameof(aceGorevler): ModulAc<AnaSayfaModulu>("Görevlerim"); break;
             default:
                 XtraMessageBox.Show($"'{e.Element.Text}' ekranı henüz hazır değil.", "Dümen");
                 break;

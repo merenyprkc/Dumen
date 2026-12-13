@@ -39,8 +39,7 @@ internal static class Program
             Servisler = host.Services;
 
             var ayar = host.Services.GetRequiredService<IConfiguration>();
-            UserLookAndFeel.Default.SetSkinStyle(ayar["Arayuz:Tema"] == "Office2019"
-                ? SkinStyle.Office2019Colorful : SkinStyle.WXI);
+            Temalar.Uygula(ayar["Arayuz:Tema"]); // giriş ekranı için; girişten sonra kullanıcının kendi teması uygulanır
 
             // DevExpress AI bileşenleri (Chat, metin asistanı, Smart Paste) bu istemciyi kullanır
             if (ayar.GetValue("Ai:Etkin", true))
@@ -51,6 +50,10 @@ internal static class Program
 
             using var giris = ActivatorUtilities.CreateInstance<GirisFormu>(host.Services);
             if (giris.ShowDialog() != DialogResult.OK) return;
+
+            var kayitliTema = Task.Run(() => host.Services.GetRequiredService<IAyarServisi>().TemaGetirAsync())
+                .GetAwaiter().GetResult();
+            Temalar.Uygula(kayitliTema ?? ayar["Arayuz:Tema"]);
 
             WinApp.Run(ActivatorUtilities.CreateInstance<AnaForm>(host.Services));
         }

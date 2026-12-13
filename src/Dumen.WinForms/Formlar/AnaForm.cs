@@ -1,6 +1,4 @@
-using DevExpress.XtraBars;
 using DevExpress.XtraBars.Navigation;
-using DevExpress.XtraBars.Ribbon;
 using DevExpress.XtraEditors;
 using Dumen.Application.Oturum;
 using Dumen.Domain;
@@ -10,10 +8,10 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Dumen.WinForms.Formlar;
 
 /// <summary>
-/// Ana kabuk: üstte Ribbon, solda Accordion menü, ortada sekmeli belge alanı, sağda AI asistan paneli.
-/// Her menü öğesi bir modülü (UserControl) sekme olarak açar.
+/// Ana kabuk: üstte ince bir çubuk (ayarlar dişlisi ve asistan düğmesi), solda Accordion menü,
+/// ortada sekmeli belge alanı, sağda AI asistan paneli. Her menü öğesi bir modülü sekme olarak açar.
 /// </summary>
-public partial class AnaForm : RibbonForm
+public partial class AnaForm : XtraForm
 {
     private readonly IServiceProvider _servisler;
     private readonly IOturum _oturum;
@@ -24,10 +22,10 @@ public partial class AnaForm : RibbonForm
         _oturum = oturum;
         InitializeComponent();
 
-        bsiKullanici.Caption = $"Oturum: {_oturum.AdSoyad}";
+        lblKullanici.Text = _oturum.AdSoyad;
         aceYonetim.Visible = _oturum.YetkisiVarMi(Yetkiler.KullaniciYonet);
-        bbiAsistan.Enabled = _oturum.YetkisiVarMi(Yetkiler.AiKullan);
-        dpAsistan.Visibility = bbiAsistan.Enabled
+        btnAsistan.Enabled = _oturum.YetkisiVarMi(Yetkiler.AiKullan);
+        dpAsistan.Visibility = btnAsistan.Enabled
             ? DevExpress.XtraBars.Docking.DockVisibility.Visible
             : DevExpress.XtraBars.Docking.DockVisibility.Hidden;
     }
@@ -36,6 +34,21 @@ public partial class AnaForm : RibbonForm
     {
         base.OnShown(e);
         ModulAc<AnaPanelModulu>("Ana panel");
+    }
+
+    /// <summary>Kısayollar: F5 açık ekranı yeniler, Ctrl+K asistan panelini açıp kapatır.</summary>
+    protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+    {
+        switch (keyData)
+        {
+            case Keys.F5:
+                if (tabbedView.ActiveDocument?.Control is IYenilenebilir y) y.Yenile();
+                return true;
+            case Keys.Control | Keys.K:
+                AsistanAcKapat();
+                return true;
+        }
+        return base.ProcessCmdKey(ref msg, keyData);
     }
 
     /// <summary>Modülü yeni sekmede açar; zaten açıksa o sekmeye geçer.</summary>
@@ -69,23 +82,19 @@ public partial class AnaForm : RibbonForm
         }
     }
 
-    private void bbiAsistan_ItemClick(object? sender, ItemClickEventArgs e)
+    private void btnAsistan_Click(object? sender, EventArgs e) => AsistanAcKapat();
+
+    private void AsistanAcKapat()
     {
+        if (!btnAsistan.Enabled) return;
         dpAsistan.Visibility = dpAsistan.Visibility == DevExpress.XtraBars.Docking.DockVisibility.Visible
             ? DevExpress.XtraBars.Docking.DockVisibility.Hidden
             : DevExpress.XtraBars.Docking.DockVisibility.Visible;
     }
 
-    private void bbiYenile_ItemClick(object? sender, ItemClickEventArgs e)
+    private void btnAyarlar_Click(object? sender, EventArgs e)
     {
-        if (tabbedView.ActiveDocument?.Control is IYenilenebilir y)
-            y.Yenile();
-    }
-
-    private void bbiYeniProje_ItemClick(object? sender, ItemClickEventArgs e)
-    {
-        ModulAc<ProjeListesiModulu>("Projeler");
-        if (tabbedView.ActiveDocument?.Control is ProjeListesiModulu m)
-            m.YeniProje();
+        using var ayarlar = ActivatorUtilities.CreateInstance<AyarlarFormu>(_servisler);
+        ayarlar.ShowDialog(this);
     }
 }

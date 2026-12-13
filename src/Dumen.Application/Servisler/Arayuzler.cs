@@ -27,6 +27,13 @@ public interface IGorevServisi
     Task SilAsync(int id, CancellationToken ct = default);
 }
 
+public interface IAyarServisi
+{
+    /// <summary>Oturumdaki kullanıcının kayıtlı tema anahtarı; hiç seçmediyse null.</summary>
+    Task<string?> TemaGetirAsync(CancellationToken ct = default);
+    Task TemaKaydetAsync(string tema, CancellationToken ct = default);
+}
+
 public interface IPanelServisi
 {
     /// <summary>Oturumdaki kullanıcının ana paneli. Yöneticiler her şeyi, diğerleri yalnızca kendi proje ve ekiplerini görür.</summary>

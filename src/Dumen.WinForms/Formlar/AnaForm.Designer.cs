@@ -16,19 +16,11 @@ namespace Dumen.WinForms.Formlar
         private void InitializeComponent()
         {
             this.components = new System.ComponentModel.Container();
-            this.ribbon = new DevExpress.XtraBars.Ribbon.RibbonControl();
-            this.bbiYeniProje = new DevExpress.XtraBars.BarButtonItem();
-            this.bbiYenile = new DevExpress.XtraBars.BarButtonItem();
-            this.bbiAsistan = new DevExpress.XtraBars.BarButtonItem();
-            this.skinGallery = new DevExpress.XtraBars.SkinRibbonGalleryBarItem();
-            this.bsiKullanici = new DevExpress.XtraBars.BarStaticItem();
-            this.rpGiris = new DevExpress.XtraBars.Ribbon.RibbonPage();
-            this.rpgProje = new DevExpress.XtraBars.Ribbon.RibbonPageGroup();
-            this.rpgGorunum = new DevExpress.XtraBars.Ribbon.RibbonPageGroup();
-            this.rpgAi = new DevExpress.XtraBars.Ribbon.RibbonPageGroup();
-            this.rpGorunum = new DevExpress.XtraBars.Ribbon.RibbonPage();
-            this.rpgTema = new DevExpress.XtraBars.Ribbon.RibbonPageGroup();
-            this.statusBar = new DevExpress.XtraBars.Ribbon.RibbonStatusBar();
+            this.pnlUst = new DevExpress.XtraEditors.PanelControl();
+            this.lblBaslik = new DevExpress.XtraEditors.LabelControl();
+            this.lblKullanici = new DevExpress.XtraEditors.LabelControl();
+            this.btnAsistan = new DevExpress.XtraEditors.SimpleButton();
+            this.btnAyarlar = new DevExpress.XtraEditors.SimpleButton();
             this.accordion = new DevExpress.XtraBars.Navigation.AccordionControl();
             this.aceCalismaAlani = new DevExpress.XtraBars.Navigation.AccordionControlElement();
             this.aceAnaSayfa = new DevExpress.XtraBars.Navigation.AccordionControlElement();
@@ -47,7 +39,8 @@ namespace Dumen.WinForms.Formlar
             this.dpAsistan = new DevExpress.XtraBars.Docking.DockPanel();
             this.dpAsistanIcerik = new DevExpress.XtraBars.Docking.ControlContainer();
             this.aiChat = new DevExpress.AIIntegration.WinForms.Chat.AIChatControl();
-            ((System.ComponentModel.ISupportInitialize)(this.ribbon)).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)(this.pnlUst)).BeginInit();
+            this.pnlUst.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)(this.accordion)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.documentManager)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.tabbedView)).BeginInit();
@@ -56,109 +49,57 @@ namespace Dumen.WinForms.Formlar
             this.dpAsistanIcerik.SuspendLayout();
             this.SuspendLayout();
             //
-            // ribbon
+            // pnlUst
             //
-            this.ribbon.ExpandCollapseItem.Id = 0;
-            this.ribbon.Items.AddRange(new DevExpress.XtraBars.BarItem[] {
-                this.ribbon.ExpandCollapseItem,
-                this.bbiYeniProje,
-                this.bbiYenile,
-                this.bbiAsistan,
-                this.skinGallery,
-                this.bsiKullanici});
-            this.ribbon.Location = new System.Drawing.Point(0, 0);
-            this.ribbon.MaxItemId = 6;
-            this.ribbon.Name = "ribbon";
-            this.ribbon.Pages.AddRange(new DevExpress.XtraBars.Ribbon.RibbonPage[] {
-                this.rpGiris,
-                this.rpGorunum});
-            this.ribbon.RibbonStyle = DevExpress.XtraBars.Ribbon.RibbonControlStyle.Office2019;
-            this.ribbon.ShowApplicationButton = DevExpress.Utils.DefaultBoolean.False;
-            this.ribbon.StatusBar = this.statusBar;
+            this.pnlUst.Controls.Add(this.lblBaslik);
+            this.pnlUst.Controls.Add(this.lblKullanici);
+            this.pnlUst.Controls.Add(this.btnAsistan);
+            this.pnlUst.Controls.Add(this.btnAyarlar);
+            this.pnlUst.Dock = System.Windows.Forms.DockStyle.Top;
+            this.pnlUst.Location = new System.Drawing.Point(0, 0);
+            this.pnlUst.Name = "pnlUst";
+            this.pnlUst.Size = new System.Drawing.Size(1400, 44);
+            this.pnlUst.TabIndex = 0;
             //
-            // bbiYeniProje
+            // lblBaslik
             //
-            this.bbiYeniProje.Caption = "Yeni proje";
-            this.bbiYeniProje.Id = 1;
-            this.bbiYeniProje.ImageOptions.ImageUri.Uri = "New";
-            this.bbiYeniProje.Name = "bbiYeniProje";
-            this.bbiYeniProje.ItemClick += new DevExpress.XtraBars.ItemClickEventHandler(this.bbiYeniProje_ItemClick);
+            this.lblBaslik.Appearance.Font = new System.Drawing.Font("Segoe UI Semibold", 13F);
+            this.lblBaslik.Appearance.Options.UseFont = true;
+            this.lblBaslik.Location = new System.Drawing.Point(14, 9);
+            this.lblBaslik.Name = "lblBaslik";
+            this.lblBaslik.Text = "Dümen";
             //
-            // bbiYenile
+            // lblKullanici
             //
-            this.bbiYenile.Caption = "Yenile";
-            this.bbiYenile.Id = 2;
-            this.bbiYenile.ImageOptions.ImageUri.Uri = "Refresh";
-            this.bbiYenile.ItemShortcut = new DevExpress.XtraBars.BarShortcut(System.Windows.Forms.Keys.F5);
-            this.bbiYenile.Name = "bbiYenile";
-            this.bbiYenile.ItemClick += new DevExpress.XtraBars.ItemClickEventHandler(this.bbiYenile_ItemClick);
+            this.lblKullanici.Appearance.ForeColor = System.Drawing.Color.Gray;
+            this.lblKullanici.Appearance.Options.UseForeColor = true;
+            this.lblKullanici.Location = new System.Drawing.Point(92, 15);
+            this.lblKullanici.Name = "lblKullanici";
+            this.lblKullanici.Text = "Kullanıcı";
             //
-            // bbiAsistan
+            // btnAsistan
             //
-            this.bbiAsistan.Caption = "Dümen Asistanı";
-            this.bbiAsistan.Id = 3;
-            this.bbiAsistan.ImageOptions.ImageUri.Uri = "Comment";
-            this.bbiAsistan.ItemShortcut = new DevExpress.XtraBars.BarShortcut((System.Windows.Forms.Keys.Control | System.Windows.Forms.Keys.K));
-            this.bbiAsistan.Name = "bbiAsistan";
-            this.bbiAsistan.ItemClick += new DevExpress.XtraBars.ItemClickEventHandler(this.bbiAsistan_ItemClick);
+            this.btnAsistan.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
+            this.btnAsistan.Location = new System.Drawing.Point(1250, 7);
+            this.btnAsistan.Name = "btnAsistan";
+            this.btnAsistan.Size = new System.Drawing.Size(96, 30);
+            this.btnAsistan.TabIndex = 1;
+            this.btnAsistan.Text = "Asistan";
+            this.btnAsistan.ToolTip = "Yapay zeka asistanını aç/kapat (Ctrl+K)";
+            this.btnAsistan.Click += new System.EventHandler(this.btnAsistan_Click);
             //
-            // skinGallery
+            // btnAyarlar
             //
-            this.skinGallery.Caption = "Tema";
-            this.skinGallery.Id = 4;
-            this.skinGallery.Name = "skinGallery";
-            //
-            // bsiKullanici
-            //
-            this.bsiKullanici.Caption = "Oturum";
-            this.bsiKullanici.Id = 5;
-            this.bsiKullanici.Name = "bsiKullanici";
-            //
-            // rpGiris
-            //
-            this.rpGiris.Groups.AddRange(new DevExpress.XtraBars.Ribbon.RibbonPageGroup[] {
-                this.rpgProje,
-                this.rpgGorunum,
-                this.rpgAi});
-            this.rpGiris.Name = "rpGiris";
-            this.rpGiris.Text = "Giriş";
-            //
-            // rpgProje
-            //
-            this.rpgProje.ItemLinks.Add(this.bbiYeniProje);
-            this.rpgProje.Name = "rpgProje";
-            this.rpgProje.Text = "Proje";
-            //
-            // rpgGorunum
-            //
-            this.rpgGorunum.ItemLinks.Add(this.bbiYenile);
-            this.rpgGorunum.Name = "rpgGorunum";
-            this.rpgGorunum.Text = "Görünüm";
-            //
-            // rpgAi
-            //
-            this.rpgAi.ItemLinks.Add(this.bbiAsistan);
-            this.rpgAi.Name = "rpgAi";
-            this.rpgAi.Text = "Yapay zeka";
-            //
-            // rpGorunum
-            //
-            this.rpGorunum.Groups.AddRange(new DevExpress.XtraBars.Ribbon.RibbonPageGroup[] {
-                this.rpgTema});
-            this.rpGorunum.Name = "rpGorunum";
-            this.rpGorunum.Text = "Görünüm";
-            //
-            // rpgTema
-            //
-            this.rpgTema.ItemLinks.Add(this.skinGallery);
-            this.rpgTema.Name = "rpgTema";
-            this.rpgTema.Text = "Tema";
-            //
-            // statusBar
-            //
-            this.statusBar.ItemLinks.Add(this.bsiKullanici);
-            this.statusBar.Name = "statusBar";
-            this.statusBar.Ribbon = this.ribbon;
+            this.btnAyarlar.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
+            this.btnAyarlar.Appearance.Font = new System.Drawing.Font("Segoe UI Symbol", 13F);
+            this.btnAyarlar.Appearance.Options.UseFont = true;
+            this.btnAyarlar.Location = new System.Drawing.Point(1354, 7);
+            this.btnAyarlar.Name = "btnAyarlar";
+            this.btnAyarlar.Size = new System.Drawing.Size(36, 30);
+            this.btnAyarlar.TabIndex = 2;
+            this.btnAyarlar.Text = "⚙";
+            this.btnAyarlar.ToolTip = "Ayarlar";
+            this.btnAyarlar.Click += new System.EventHandler(this.btnAyarlar_Click);
             //
             // accordion
             //
@@ -251,7 +192,6 @@ namespace Dumen.WinForms.Formlar
             // documentManager
             //
             this.documentManager.MdiParent = this;
-            this.documentManager.MenuManager = this.ribbon;
             this.documentManager.View = this.tabbedView;
             this.documentManager.ViewCollection.AddRange(new DevExpress.XtraBars.Docking2010.Views.BaseView[] {
                 this.tabbedView});
@@ -259,7 +199,6 @@ namespace Dumen.WinForms.Formlar
             // dockManager
             //
             this.dockManager.Form = this;
-            this.dockManager.MenuManager = this.ribbon;
             this.dockManager.RootPanels.AddRange(new DevExpress.XtraBars.Docking.DockPanel[] {
                 this.dpAsistan});
             this.dockManager.TopZIndexControls.AddRange(new string[] {
@@ -305,16 +244,15 @@ namespace Dumen.WinForms.Formlar
             this.ClientSize = new System.Drawing.Size(1400, 860);
             this.Controls.Add(this.accordion);
             this.Controls.Add(this.dpAsistan);
-            this.Controls.Add(this.statusBar);
-            this.Controls.Add(this.ribbon);
+            this.Controls.Add(this.pnlUst);
             this.IsMdiContainer = true;
             this.Name = "AnaForm";
-            this.Ribbon = this.ribbon;
             this.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
-            this.StatusBar = this.statusBar;
             this.Text = "Dümen";
             this.WindowState = System.Windows.Forms.FormWindowState.Maximized;
-            ((System.ComponentModel.ISupportInitialize)(this.ribbon)).EndInit();
+            ((System.ComponentModel.ISupportInitialize)(this.pnlUst)).EndInit();
+            this.pnlUst.ResumeLayout(false);
+            this.pnlUst.PerformLayout();
             ((System.ComponentModel.ISupportInitialize)(this.accordion)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.documentManager)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.tabbedView)).EndInit();
@@ -322,24 +260,15 @@ namespace Dumen.WinForms.Formlar
             this.dpAsistan.ResumeLayout(false);
             this.dpAsistanIcerik.ResumeLayout(false);
             this.ResumeLayout(false);
-            this.PerformLayout();
         }
 
         #endregion
 
-        private DevExpress.XtraBars.Ribbon.RibbonControl ribbon;
-        private DevExpress.XtraBars.BarButtonItem bbiYeniProje;
-        private DevExpress.XtraBars.BarButtonItem bbiYenile;
-        private DevExpress.XtraBars.BarButtonItem bbiAsistan;
-        private DevExpress.XtraBars.SkinRibbonGalleryBarItem skinGallery;
-        private DevExpress.XtraBars.BarStaticItem bsiKullanici;
-        private DevExpress.XtraBars.Ribbon.RibbonPage rpGiris;
-        private DevExpress.XtraBars.Ribbon.RibbonPageGroup rpgProje;
-        private DevExpress.XtraBars.Ribbon.RibbonPageGroup rpgGorunum;
-        private DevExpress.XtraBars.Ribbon.RibbonPageGroup rpgAi;
-        private DevExpress.XtraBars.Ribbon.RibbonPage rpGorunum;
-        private DevExpress.XtraBars.Ribbon.RibbonPageGroup rpgTema;
-        private DevExpress.XtraBars.Ribbon.RibbonStatusBar statusBar;
+        private DevExpress.XtraEditors.PanelControl pnlUst;
+        private DevExpress.XtraEditors.LabelControl lblBaslik;
+        private DevExpress.XtraEditors.LabelControl lblKullanici;
+        private DevExpress.XtraEditors.SimpleButton btnAsistan;
+        private DevExpress.XtraEditors.SimpleButton btnAyarlar;
         private DevExpress.XtraBars.Navigation.AccordionControl accordion;
         private DevExpress.XtraBars.Navigation.AccordionControlElement aceCalismaAlani;
         private DevExpress.XtraBars.Navigation.AccordionControlElement aceAnaSayfa;

@@ -10,29 +10,12 @@ namespace Dumen.Infrastructure.Servisler;
 
 public sealed class ProjeServisi(IDbContextFactory<DumenDbContext> fabrika, IOturum oturum) : IProjeServisi
 {
-    /// <summary>Yeni projede varsayılan iş akışı durumları.</summary>
-    private static readonly (string Ad, string Renk, bool Kapanis)[] VarsayilanDurumlar =
-    [
-        ("Yapılacak", "#9E9E9E", false),
-        ("Devam ediyor", "#2196F3", false),
-        ("İncelemede", "#FF9800", false),
-        ("Tamamlandı", "#4CAF50", true),
-    ];
-
     public async Task<IReadOnlyList<ProjeOzetDto>> ListeleAsync(bool arsivDahil = false, CancellationToken ct = default)
     {
         await using var db = await fabrika.CreateDbContextAsync(ct);
-        return await db.Projeler.AsNoTracking()
-            .Where(p => !p.SablonMu && (arsivDahil || !p.ArsivMi))
-            .OrderBy(p => p.Ad)
-            .Select(p => new ProjeOzetDto(
-                p.Id, p.Kod, p.Ad,
-                p.Portfoy != null ? p.Portfoy.Ad : null,
-                p.Sahibi != null ? p.Sahibi.AdSoyad : null,
-                p.BaslangicTarihi, p.BitisTarihi, p.Durum, p.Oncelik,
-                p.Gorevler.Count(),
-                p.Gorevler.Count(g => g.Durum != null && g.Durum.KapanisDurumuMu),
-                p.ArsivMi))
+        return await Sorgular.ProjeOzeti(db.Projeler.AsNoTracking()
+                .Where(p => !p.SablonMu && (arsivDahil || !p.ArsivMi))
+                .OrderBy(p => p.Ad))
             .ToListAsync(ct);
     }
 
@@ -57,8 +40,7 @@ public sealed class ProjeServisi(IDbContextFactory<DumenDbContext> fabrika, IOtu
         {
             oturum.YetkiGerekli(Yetkiler.ProjeOlustur);
             proje = new Proje { SahibiId = dto.SahibiId ?? oturum.KullaniciId };
-            foreach (var (d, i) in VarsayilanDurumlar.Select((d, i) => (d, i)))
-                proje.Durumlar.Add(new IsAkisiDurumu { Ad = d.Ad, Renk = d.Renk, KapanisDurumuMu = d.Kapanis, Sira = i });
+            Sorgular.VarsayilanDurumlariEkle(proje);
             if (oturum.KullaniciId is { } kid)
                 proje.Uyeler.Add(new ProjeUyesi { KullaniciId = kid, ProjeRolu = ProjeRolu.Yonetici });
             db.Projeler.Add(proje);

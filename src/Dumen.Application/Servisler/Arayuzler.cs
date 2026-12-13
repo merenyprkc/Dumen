@@ -27,6 +27,18 @@ public interface IGorevServisi
     Task SilAsync(int id, CancellationToken ct = default);
 }
 
+public interface IPanelServisi
+{
+    /// <summary>Oturumdaki kullanıcının ana paneli. Yöneticiler her şeyi, diğerleri yalnızca kendi proje ve ekiplerini görür.</summary>
+    Task<PanelDto> GetirAsync(CancellationToken ct = default);
+}
+
+public interface IOrnekVeriServisi
+{
+    /// <summary>Boş bir veritabanında paneli denemek için örnek ekip, proje ve görev ekler. Zaten eklenmişse hiçbir şey yapmaz.</summary>
+    Task<bool> EkleAsync(CancellationToken ct = default);
+}
+
 public interface IVeritabaniHazirlayici
 {
     /// <summary>Migration'ları uygular ve ilk verileri (roller, yetkiler, yönetici) ekler.</summary>

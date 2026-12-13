@@ -82,10 +82,5 @@ public sealed class GorevServisi(IDbContextFactory<DumenDbContext> fabrika, IOtu
     }
 
     private static IQueryable<GorevOzetDto> Ozetle(IQueryable<Gorev> sorgu) =>
-        sorgu.OrderBy(g => g.Sira).ThenBy(g => g.Id)
-            .Select(g => new GorevOzetDto(
-                g.Id, g.ProjeId, g.Proje.Ad, g.UstGorevId, g.Baslik,
-                g.DurumId, g.Durum != null ? g.Durum.Ad : null, g.Durum != null && g.Durum.KapanisDurumuMu,
-                g.Oncelik, g.AtananId, g.Atanan != null ? g.Atanan.AdSoyad : null,
-                g.BaslangicTarihi, g.BitisTarihi, g.TahminiSaat, g.IlerlemeYuzde));
+        Sorgular.GorevOzeti(sorgu.OrderBy(g => g.Sira).ThenBy(g => g.Id));
 }

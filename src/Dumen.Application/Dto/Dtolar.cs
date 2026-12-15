@@ -20,8 +20,17 @@ public sealed record ProjeDetayDto(
     DateTime? BaslangicTarihi, DateTime? BitisTarihi, decimal? Butce,
     ProjeDurumu Durum, Oncelik Oncelik, string? Renk, bool ArsivMi);
 
+public sealed record SecenekDto(int Id, string Ad);
+
+public sealed record ProjeSecenekleri(IReadOnlyList<SecenekDto> Kullanicilar, IReadOnlyList<SecenekDto> Portfoyler);
+
+public sealed record ProjeUyeDto(int KullaniciId, string AdSoyad, ProjeRolu Rol);
+
 public sealed class ProjeKaydetDto
 {
+    /// <summary>Null ise üyelere dokunulmaz; doluysa proje üyeleri bu listeye eşitlenir.</summary>
+    public List<ProjeUyeDto>? Uyeler { get; set; }
+
     public int Id { get; set; }
     public string Kod { get; set; } = "";
     public string Ad { get; set; } = "";

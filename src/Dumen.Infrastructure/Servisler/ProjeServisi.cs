@@ -35,6 +35,10 @@ public sealed class ProjeServisi(IDbContextFactory<DumenDbContext> fabrika, IOtu
         if (dto.BaslangicTarihi > dto.BitisTarihi) throw new ArgumentException("Bitiş tarihi başlangıçtan önce olamaz.");
 
         await using var db = await fabrika.CreateDbContextAsync(ct);
+        var kod = dto.Kod.Trim().ToUpperInvariant();
+        if (await db.Projeler.IgnoreQueryFilters().AnyAsync(p => p.Kod == kod && p.Id != dto.Id, ct))
+            throw new ArgumentException($"'{kod}' kodlu başka bir proje zaten var.");
+
         Proje proje;
         if (dto.Id == 0)
         {
@@ -63,8 +67,61 @@ public sealed class ProjeServisi(IDbContextFactory<DumenDbContext> fabrika, IOtu
         proje.Oncelik = dto.Oncelik;
         proje.Renk = dto.Renk;
 
+        if (dto.Uyeler is not null)
+            await UyeleriEsitleAsync(db, proje, dto.Id == 0, dto.Uyeler, ct);
+
         await db.SaveChangesAsync(ct);
         return proje.Id;
+    }
+
+    /// <summary>
+    /// Proje üyelerini istenen listeye eşitler. Önceden çıkarılmış (yumuşak silinmiş) üye tekrar eklenirse
+    /// yeni kayıt açmak yerine eski kayıt geri getirilir. Proje en az bir yönetici ile kalmalıdır.
+    /// </summary>
+    private static async Task UyeleriEsitleAsync(DumenDbContext db, Proje proje, bool yeniProje, List<ProjeUyeDto> istenen, CancellationToken ct)
+    {
+        var istenenler = istenen.GroupBy(u => u.KullaniciId).ToDictionary(g => g.Key, g => g.Last().Rol);
+        if (!istenenler.Values.Any(r => r == ProjeRolu.Yonetici))
+            throw new ArgumentException("Projede en az bir yönetici olmalı.");
+
+        var mevcut = yeniProje
+            ? proje.Uyeler.ToList()
+            : await db.ProjeUyeleri.IgnoreQueryFilters().Where(u => u.ProjeId == proje.Id).ToListAsync(ct);
+
+        foreach (var uye in mevcut)
+        {
+            if (istenenler.Remove(uye.KullaniciId, out var rol))
+            {
+                uye.SilindiMi = false;
+                uye.ProjeRolu = rol;
+            }
+            else if (yeniProje)
+                proje.Uyeler.Remove(uye);
+            else if (!uye.SilindiMi)
+                uye.SilindiMi = true;
+        }
+
+        foreach (var (kullaniciId, rol) in istenenler)
+            proje.Uyeler.Add(new ProjeUyesi { KullaniciId = kullaniciId, ProjeRolu = rol });
+    }
+
+    public async Task<ProjeSecenekleri> SecenekleriGetirAsync(CancellationToken ct = default)
+    {
+        await using var db = await fabrika.CreateDbContextAsync(ct);
+        var kullanicilar = await db.Kullanicilar.AsNoTracking().Where(k => k.AktifMi)
+            .OrderBy(k => k.AdSoyad).Select(k => new SecenekDto(k.Id, k.AdSoyad)).ToListAsync(ct);
+        var portfoyler = await db.Portfoyler.AsNoTracking()
+            .OrderBy(p => p.Ad).Select(p => new SecenekDto(p.Id, p.Ad)).ToListAsync(ct);
+        return new ProjeSecenekleri(kullanicilar, portfoyler);
+    }
+
+    public async Task<IReadOnlyList<ProjeUyeDto>> UyeleriGetirAsync(int projeId, CancellationToken ct = default)
+    {
+        await using var db = await fabrika.CreateDbContextAsync(ct);
+        return await db.ProjeUyeleri.AsNoTracking().Where(u => u.ProjeId == projeId)
+            .OrderBy(u => u.Kullanici.AdSoyad)
+            .Select(u => new ProjeUyeDto(u.KullaniciId, u.Kullanici.AdSoyad, u.ProjeRolu))
+            .ToListAsync(ct);
     }
 
     public async Task ArsivleAsync(int id, bool arsiv, CancellationToken ct = default)

@@ -25,6 +25,8 @@ public class AsistanHataTestleri
         public Task<Application.Dto.ProjeDetayDto?> GetirAsync(int id, CancellationToken c = default) => throw new NotImplementedException();
         public Task<int> KaydetAsync(Application.Dto.ProjeKaydetDto d, CancellationToken c = default) => throw new NotImplementedException();
         public Task ArsivleAsync(int id, bool a, CancellationToken c = default) => throw new NotImplementedException();
+        public Task<Application.Dto.ProjeSecenekleri> SecenekleriGetirAsync(CancellationToken c = default) => throw new NotImplementedException();
+        public Task<IReadOnlyList<Application.Dto.ProjeUyeDto>> UyeleriGetirAsync(int p, CancellationToken c = default) => throw new NotImplementedException();
     }
 
     private sealed class BosGorev : IGorevServisi

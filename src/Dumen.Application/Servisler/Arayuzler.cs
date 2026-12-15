@@ -16,6 +16,9 @@ public interface IProjeServisi
     Task<ProjeDetayDto?> GetirAsync(int id, CancellationToken ct = default);
     Task<int> KaydetAsync(ProjeKaydetDto dto, CancellationToken ct = default);
     Task ArsivleAsync(int id, bool arsiv, CancellationToken ct = default);
+    /// <summary>Proje formundaki açılır listeler: aktif kullanıcılar ve portföyler.</summary>
+    Task<ProjeSecenekleri> SecenekleriGetirAsync(CancellationToken ct = default);
+    Task<IReadOnlyList<ProjeUyeDto>> UyeleriGetirAsync(int projeId, CancellationToken ct = default);
 }
 
 public interface IGorevServisi

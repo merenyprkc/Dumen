@@ -1,3 +1,4 @@
+using Dumen.Domain;
 using Dumen.Application.Dto;
 
 namespace Dumen.Application.Servisler;
@@ -28,6 +29,31 @@ public interface IGorevServisi
     Task<GorevOzetDto?> GetirAsync(int id, CancellationToken ct = default);
     Task<int> KaydetAsync(GorevKaydetDto dto, CancellationToken ct = default);
     Task SilAsync(int id, CancellationToken ct = default);
+}
+
+/// <summary>Kanban panosu ve görev detayı penceresinin işlemleri.</summary>
+public interface IGorevDetayServisi
+{
+    Task<IReadOnlyList<DurumDto>> DurumlariGetirAsync(int projeId, CancellationToken ct = default);
+    Task<IReadOnlyList<KanbanGorevDto>> PanoGetirAsync(int projeId, CancellationToken ct = default);
+    Task<GorevDetayDto?> DetayGetirAsync(int gorevId, CancellationToken ct = default);
+
+    /// <summary>Görevi bir sütuna taşır; sira, hedef sütundaki yeni yeridir (0 en üst, null en alt).</summary>
+    Task TasiAsync(int gorevId, int durumId, int? sira = null, CancellationToken ct = default);
+    Task AtaAsync(int gorevId, int? kullaniciId, CancellationToken ct = default);
+    Task OncelikAyarlaAsync(int gorevId, Oncelik oncelik, CancellationToken ct = default);
+    Task SonTarihAyarlaAsync(int gorevId, DateTime? tarih, CancellationToken ct = default);
+    /// <summary>Görevin kopyasını (alt maddeleri ve etiketleriyle) aynı sütuna ekler, yeni görevin Id'sini döner.</summary>
+    Task<int> KopyalaAsync(int gorevId, CancellationToken ct = default);
+    /// <summary>Silinen görevi geri getirir ("Geri al").</summary>
+    Task GeriYukleAsync(int gorevId, CancellationToken ct = default);
+
+    Task<int> MaddeEkleAsync(int gorevId, string metin, CancellationToken ct = default);
+    Task MaddeAyarlaAsync(int maddeId, bool tamamlandi, CancellationToken ct = default);
+    Task MaddeSilAsync(int maddeId, CancellationToken ct = default);
+    Task YorumEkleAsync(int gorevId, string icerik, CancellationToken ct = default);
+    /// <summary>Görevin etiketlerini verilen adlarla değiştirir; olmayan etiketler oluşturulur.</summary>
+    Task EtiketleriAyarlaAsync(int gorevId, IEnumerable<string> adlar, CancellationToken ct = default);
 }
 
 public interface IAyarServisi

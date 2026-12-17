@@ -149,6 +149,27 @@ public partial class AnaForm : XtraForm
         }
     }
 
+    /// <summary>Projenin Kanban panosunu açar. Menüde "Projeler" seçili kalır; aynı anda tek proje panosu tutulur.</summary>
+    public void ProjeAc(int projeId)
+    {
+        var anahtar = "proje:" + projeId;
+        foreach (var eski in _ekranlar.Where(x => x.Key.StartsWith("proje:") && x.Key != anahtar).ToList())
+        {
+            _ekranlar.Remove(eski.Key);
+            if (AktifEkran != eski.Value) eski.Value.Dispose();
+        }
+        Goster(anahtar, () => ActivatorUtilities.CreateInstance<ProjeDetayModulu>(_servisler, projeId));
+        _menu.Sec("projeler");
+    }
+
+    /// <summary>Görev detayı penceresini açar; kapanınca açık ekranı ve rozetleri yeniler.</summary>
+    public void GorevAc(int gorevId) =>
+        GorevDetayFormu.Ac(this, _servisler, gorevId, () =>
+        {
+            if (AktifEkran is IYenilenebilir y) y.Yenile();
+            _ = RozetleriGuncelleAsync();
+        });
+
     /// <summary>Eski modüllerin kullandığı ad; ekranı menüdeki karşılığıyla açar.</summary>
     public void ModulAc<T>(string baslik) where T : Control
     {
@@ -225,11 +246,10 @@ public partial class AnaForm : XtraForm
         switch (sonuc)
         {
             case ProjeOzetDto p:
-                using (var f = new ProjeFormu(_servisler.GetRequiredService<IProjeServisi>(), p.Id))
-                    if (f.ShowDialog(this) == DialogResult.OK && AktifEkran is IYenilenebilir y) y.Yenile();
+                ProjeAc(p.Id);
                 break;
-            case GorevOzetDto:
-                Ac("gorevler");
+            case GorevOzetDto g:
+                GorevAc(g.Id);
                 break;
         }
     }

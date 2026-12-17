@@ -175,7 +175,7 @@ public sealed class ProjeListesiModulu : XtraUserControl, IYenilenebilir
             foreach (var p in liste)
             {
                 var kart = new ProjeKarti(p) { Margin = new Padding(6) };
-                kart.Tiklandi += () => Duzenle(p);
+                kart.Tiklandi += () => (FindForm() as AnaForm)?.ProjeAc(p.Id);
                 kart.MouseUp += (_, e) => { if (e.Button == MouseButtons.Right) SagTik(p, kart, e.Location); };
                 _kartlar.Controls.Add(kart);
             }
@@ -204,7 +204,8 @@ public sealed class ProjeListesiModulu : XtraUserControl, IYenilenebilir
     private void SagTik(ProjeOzetDto p, Control kart, Point konum)
     {
         var menu = new ContextMenuStrip { Font = Marka.Yazi(10f), ShowImageMargin = false };
-        menu.Items.Add("Aç / düzenle", null, (_, _) => Duzenle(p)).Enabled = DuzenleyebilirMi;
+        menu.Items.Add("Görev panosunu aç", null, (_, _) => (FindForm() as AnaForm)?.ProjeAc(p.Id));
+        menu.Items.Add("Proje ayarları", null, (_, _) => Duzenle(p)).Enabled = DuzenleyebilirMi;
         menu.Items.Add(new ToolStripSeparator());
         var arsiv = menu.Items.Add(p.ArsivMi ? "Arşivden çıkar" : "Arşive kaldır", null, async (_, _) => await ArsivleAsync(p, !p.ArsivMi));
         arsiv.Enabled = DuzenleyebilirMi;
@@ -241,7 +242,7 @@ internal sealed class ProjeKarti : KartPanel
         _p = p;
         Size = new Size(330, 196);
         Cursor = Cursors.Hand;
-        new ToolTip().SetToolTip(this, "Açmak için tıkla, diğer seçenekler için sağ tıkla");
+        new ToolTip().SetToolTip(this, "Görev panosunu açmak için tıkla, diğer seçenekler için sağ tıkla");
     }
 
     protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); KenarRengi = Marka.Yesil; Invalidate(); }

@@ -15,6 +15,11 @@ public partial class AnaSayfaModulu : XtraUserControl, IYenilenebilir
         _gorevler = gorevler;
         InitializeComponent();
         gridView.RowStyle += GecikenleriBoya;
+        gridView.OptionsBehavior.Editable = false;
+        gridView.DoubleClick += (_, _) =>
+        {
+            if (gridView.GetFocusedRow() is GorevOzetDto g) (FindForm() as Formlar.AnaForm)?.GorevAc(g.Id);
+        };
     }
 
     protected override async void OnLoad(EventArgs e)

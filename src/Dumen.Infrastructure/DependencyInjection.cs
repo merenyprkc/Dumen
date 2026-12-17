@@ -27,6 +27,7 @@ public static class DependencyInjection
         services.AddTransient<IKimlikServisi, KimlikServisi>();
         services.AddTransient<IProjeServisi, ProjeServisi>();
         services.AddTransient<IGorevServisi, GorevServisi>();
+        services.AddTransient<IGorevDetayServisi, GorevDetayServisi>();
         services.AddTransient<IPanelServisi, PanelServisi>();
         services.AddTransient<IAyarServisi, AyarServisi>();
         services.AddTransient<IOrnekVeriServisi, OrnekVeriServisi>();

@@ -221,11 +221,7 @@ public sealed class AnaPanelModulu : XtraUserControl, IYenilenebilir
 
     // ---------- İşlemler ----------
 
-    private void ProjeyiAc(int projeId)
-    {
-        using var f = new ProjeFormu(_projeler, projeId);
-        if (f.ShowDialog(FindForm()) == DialogResult.OK) Yenile();
-    }
+    private void ProjeyiAc(int projeId) => Ana?.ProjeAc(projeId);
 
     private void YeniProje(object? sender, EventArgs e)
     {

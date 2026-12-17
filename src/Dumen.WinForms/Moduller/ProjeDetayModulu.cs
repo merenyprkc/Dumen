@@ -10,6 +10,8 @@ using Dumen.WinForms.Formlar;
 namespace Dumen.WinForms.Moduller;
 
 /// <summary>
+/// Kanban panosu. projeId verilirse o projenin panosudur; 0 verilirse "Görevlerim" panosudur:
+/// bana atanan, farklı projelerdeki görevler aynı adlı durum sütunlarında toplanır ve kartta proje adı yazar.
 /// Proje içi Kanban panosu. Her iş akışı durumu bir sütundur; kartlar sürüklenerek taşınır,
 /// tıklayınca görev detayı açılır, sağ tıkla hızlı işlemler yapılır. Kısayollar: Enter aç,
 /// Ctrl+D kopyala, Del sil, Ctrl+Z son işlemi geri al. Her işlemden sonra "Geri al"lı bildirim çıkar.
@@ -44,6 +46,12 @@ public sealed class ProjeDetayModulu : XtraUserControl, IYenilenebilir
     private int? _seciliId;
     private Func<Task>? _geriAl;
     private bool _yerlestiriliyor;
+    private readonly Dictionary<int, IReadOnlyList<DurumDto>> _projeDurumlari = [];
+    private readonly Dictionary<int, IReadOnlyList<ProjeUyeDto>> _projeUyeleri = [];
+    private readonly HashSet<int> _projeFiltresi = [];
+
+    /// <summary>Görevlerim panosu mu (tek proje yerine bana atanan bütün görevler)?</summary>
+    private bool Benim => ProjeId == 0;
 
     public int ProjeId { get; }
 
@@ -68,15 +76,26 @@ public sealed class ProjeDetayModulu : XtraUserControl, IYenilenebilir
 
     private void Kur()
     {
+        if (Benim)
+        {
+            _lblBaslik.Text = "Görevlerim";
+            _btnAyarlar.Visible = false;
+            _cipBenim.Visible = false;
+            _btnGorev.Click += (_, _) => (FindForm() as AnaForm)?.YeniGorevAc();
+        }
         var geri = Dugme.Baglanti("‹  Projeler", Marka.SoluMetin, () => (FindForm() as AnaForm)?.Ac("projeler"), altiCizili: false);
         geri.Location = new Point(32, 18);
+        geri.Visible = !Benim;
         _lblBaslik.Location = new Point(30, 40);
         _lblBilgi.Location = new Point(34, 80);
 
-        _btnGorev.Click += (_, _) => _sutunlar.FirstOrDefault()?.HizliEkleAc();
+        if (!Benim)
+        {
+            _btnGorev.Click += (_, _) => _sutunlar.FirstOrDefault()?.HizliEkleAc();
+            _btnAyarlar.Click += (_, _) => ProjeAyarlari();
+            _btnAyarlar.Visible = _oturum.YetkisiVarMi(Yetkiler.ProjeAyarYonet);
+        }
         _btnGorev.Visible = Duzenler;
-        _btnAyarlar.Click += (_, _) => ProjeAyarlari();
-        _btnAyarlar.Visible = _oturum.YetkisiVarMi(Yetkiler.ProjeAyarYonet);
 
         _txtAra.Properties.AutoHeight = false;
         _txtAra.Size = new Size(240, 34);
@@ -90,7 +109,7 @@ public sealed class ProjeDetayModulu : XtraUserControl, IYenilenebilir
 
         _cipBenim.Location = new Point(284, 113);
         _cipBenim.Tiklandi += () => { _cipBenim.Secili = !_cipBenim.Secili; KartlariDiz(); };
-        _cipFiltre.Location = new Point(_cipBenim.Right + 8, 113);
+        _cipFiltre.Location = new Point(Benim ? 284 : _cipBenim.Right + 8, 113);
         _cipFiltre.Tiklandi += FiltreMenusu;
 
         _ust.Controls.AddRange([geri, _lblBaslik, _lblBilgi, _btnGorev, _btnAyarlar, _txtAra, _cipBenim, _cipFiltre]);
@@ -144,6 +163,7 @@ public sealed class ProjeDetayModulu : XtraUserControl, IYenilenebilir
     {
         try
         {
+            if (Benim) { await GorevlerimiYukleAsync(); return; }
             _proje = (await _projeler.ListeleAsync(arsivDahil: true)).FirstOrDefault(p => p.Id == ProjeId);
             if (_proje is null) { (FindForm() as AnaForm)?.Ac("projeler"); return; }
             var durumlar = await _detay.DurumlariGetirAsync(ProjeId);
@@ -170,6 +190,56 @@ public sealed class ProjeDetayModulu : XtraUserControl, IYenilenebilir
         }
     }
 
+    /// <summary>Görevlerim: görevlerin projelerindeki durumlar adlarına göre ortak sütunlarda birleşir.</summary>
+    private async Task GorevlerimiYukleAsync()
+    {
+        _kartlar = await _detay.GorevlerimAsync();
+        foreach (var projeId in _kartlar.Select(k => k.Gorev.ProjeId).Distinct())
+        {
+            if (!_projeDurumlari.ContainsKey(projeId)) _projeDurumlari[projeId] = await _detay.DurumlariGetirAsync(projeId);
+            if (!_projeUyeleri.ContainsKey(projeId)) _projeUyeleri[projeId] = await _projeler.UyeleriGetirAsync(projeId);
+        }
+
+        var acik = _kartlar.Count(k => !k.Gorev.KapaliMi);
+        var geciken = _kartlar.Count(k => k.Gorev.GeciktiMi);
+        _lblBilgi.Text = acik == 0 ? "Sana atanmış açık görev yok." :
+            $"{acik} açık görev  ·  {_kartlar.Select(k => k.Gorev.ProjeId).Distinct().Count()} projede" + (geciken > 0 ? $"  ·  {geciken} gecikmiş" : "");
+
+        // Ortak sütunlar: açık durumlar önce, kapanış durumları sonda; aynı ad tek sütun olur
+        var adlar = _projeDurumlari.Values.SelectMany(d => d)
+            .GroupBy(d => d.Ad, StringComparer.CurrentCultureIgnoreCase)
+            .Select(g => (Ad: g.First().Ad, Kapanis: g.Any(d => d.KapanisMi), Sira: g.Min(d => d.Sira)))
+            .OrderBy(x => x.Kapanis).ThenBy(x => x.Sira).ToList();
+        if (adlar.Count == 0)
+            adlar = [("Yapılacak", false, 0), ("Devam ediyor", false, 1), ("İncelemede", false, 2), ("Tamamlandı", true, 3)];
+        var durumlar = adlar.Select((x, i) => new DurumDto(-(i + 1), x.Ad, i, x.Kapanis)).ToList();
+        if (!durumlar.Select(d => d.Ad).SequenceEqual(_durumlar.Select(d => d.Ad)))
+        {
+            _durumlar = durumlar;
+            SutunlariOlustur();
+        }
+        KartlariDiz();
+        _ = (FindForm() as AnaForm)?.RozetleriGuncelleAsync();
+    }
+
+    /// <summary>Kartın hangi sütunda durduğu (Görevlerim'de durum adına göre).</summary>
+    private int SutunId(GorevOzetDto g)
+    {
+        if (!Benim) return g.DurumId ?? _durumlar.FirstOrDefault()?.Id ?? 0;
+        var sutun = _durumlar.FirstOrDefault(d => string.Equals(d.Ad, g.DurumAdi, StringComparison.CurrentCultureIgnoreCase))
+            ?? (g.KapaliMi ? _durumlar.LastOrDefault(d => d.KapanisMi) : null) ?? _durumlar.FirstOrDefault();
+        return sutun?.Id ?? 0;
+    }
+
+    /// <summary>Görevlerim'de ortak sütunu görevin kendi projesindeki duruma çevirir.</summary>
+    private DurumDto? GercekDurum(GorevOzetDto g, DurumDto hedef)
+    {
+        if (hedef.Id > 0) return hedef;
+        if (!_projeDurumlari.TryGetValue(g.ProjeId, out var liste) || liste.Count == 0) return null;
+        return liste.FirstOrDefault(d => string.Equals(d.Ad, hedef.Ad, StringComparison.CurrentCultureIgnoreCase))
+            ?? (hedef.KapanisMi ? liste.LastOrDefault(d => d.KapanisMi) : liste.FirstOrDefault(d => !d.KapanisMi));
+    }
+
     private void SutunlariOlustur()
     {
         foreach (var s in _sutunlar) s.Dispose();
@@ -178,7 +248,7 @@ public sealed class ProjeDetayModulu : XtraUserControl, IYenilenebilir
         {
             var durum = _durumlar[i];
             var renk = durum.KapanisMi ? Marka.Yesil : (i % 3) switch { 0 => Marka.SoluMetin, 1 => ColorTranslator.FromHtml("#4C6B8A"), _ => Marka.Kiremit };
-            var sutun = new KanbanSutunu(durum, renk, Duzenler);
+            var sutun = new KanbanSutunu(durum, renk, Duzenler, hizliEkle: Duzenler && !Benim);
             sutun.HizliEklendi += async baslik => await HizliEkleAsync(durum, baslik);
             sutun.Birakildi += async (gorevId, sira) => await TasiAsync(gorevId, durum, sira);
             _sutunlar.Add(sutun);
@@ -194,28 +264,30 @@ public sealed class ProjeDetayModulu : XtraUserControl, IYenilenebilir
         var ben = _oturum.KullaniciId;
         var gorunen = _kartlar.Where(k =>
             (aranan.Length == 0 || k.Gorev.Baslik.Contains(aranan, StringComparison.CurrentCultureIgnoreCase)
+                || k.Gorev.ProjeAdi.Contains(aranan, StringComparison.CurrentCultureIgnoreCase)
                 || (k.Gorev.AtananAdi?.Contains(aranan, StringComparison.CurrentCultureIgnoreCase) ?? false)
                 || k.Etiketler.Any(e => e.Contains(aranan, StringComparison.CurrentCultureIgnoreCase)))
             && (!_cipBenim.Secili || k.Gorev.AtananId == ben)
+            && (_projeFiltresi.Count == 0 || _projeFiltresi.Contains(k.Gorev.ProjeId))
             && (_oncelikFiltresi.Count == 0 || _oncelikFiltresi.Contains(k.Gorev.Oncelik))
             && (!_sadeceGeciken || k.Gorev.GeciktiMi)).ToList();
 
-        var filtreSayisi = _oncelikFiltresi.Count + (_sadeceGeciken ? 1 : 0);
+        var filtreSayisi = _oncelikFiltresi.Count + _projeFiltresi.Count + (_sadeceGeciken ? 1 : 0);
         _cipFiltre.Metin = filtreSayisi == 0 ? "Filtrele  ▾" : $"Filtrele ({filtreSayisi})  ▾";
         _cipFiltre.Secili = filtreSayisi > 0;
         var filtreVar = filtreSayisi > 0 || _cipBenim.Secili || aranan.Length > 0;
 
         foreach (var sutun in _sutunlar)
         {
-            var hepsi = _kartlar.Count(k => k.Gorev.DurumId == sutun.Durum.Id);
-            var kartlar = gorunen.Where(k => k.Gorev.DurumId == sutun.Durum.Id).Select(KartOlustur).ToList();
+            var hepsi = _kartlar.Count(k => SutunId(k.Gorev) == sutun.Durum.Id);
+            var kartlar = gorunen.Where(k => SutunId(k.Gorev) == sutun.Durum.Id).Select(KartOlustur).ToList();
             sutun.KartlariAyarla(kartlar, hepsi, filtreVar);
         }
     }
 
     private KanbanKarti KartOlustur(KanbanGorevDto k)
     {
-        var kart = new KanbanKarti(k) { Secili = k.Gorev.Id == _seciliId };
+        var kart = new KanbanKarti(k, projeGoster: Benim) { Secili = k.Gorev.Id == _seciliId };
         kart.Acildi += () => GorevAc(k.Gorev.Id);
         kart.Secildi += () =>
         {
@@ -228,7 +300,7 @@ public sealed class ProjeDetayModulu : XtraUserControl, IYenilenebilir
 
     /// <summary>Sürüklemede sütundaki yeri bulmak için: filtre uygulanmamış sıralı Id listesi.</summary>
     private List<int> SutundakiIdler(int durumId, int haric) =>
-        _kartlar.Where(k => k.Gorev.DurumId == durumId && k.Gorev.Id != haric).Select(k => k.Gorev.Id).ToList();
+        _kartlar.Where(k => SutunId(k.Gorev) == durumId && k.Gorev.Id != haric).Select(k => k.Gorev.Id).ToList();
 
     // ---------- İşlemler ----------
 
@@ -260,6 +332,20 @@ public sealed class ProjeDetayModulu : XtraUserControl, IYenilenebilir
     {
         var kart = _kartlar.FirstOrDefault(k => k.Gorev.Id == gorevId);
         if (kart is null) return;
+        if (Benim)
+        {
+            // Görevlerim'de sıra projeye özgü olduğu için yalnızca durum değişir, görev sütunun altına gider
+            var gercek = GercekDurum(kart.Gorev, hedef);
+            if (gercek is null || gercek.Id == kart.Gorev.DurumId) return;
+            var onceki = kart.Gorev.DurumId;
+            await Islem(async () =>
+            {
+                await _detay.TasiAsync(gorevId, gercek.Id);
+                _seciliId = gorevId;
+                return ($"\"{kart.Gorev.Baslik}\" → {gercek.Ad}", onceki is { } od ? () => _detay.TasiAsync(gorevId, od) : null);
+            });
+            return;
+        }
         var eskiDurum = kart.Gorev.DurumId;
         var eskiSira = SutundakiIdler(eskiDurum ?? 0, -1).IndexOf(gorevId);
 
@@ -341,16 +427,20 @@ public sealed class ProjeDetayModulu : XtraUserControl, IYenilenebilir
         var g = k.Gorev;
         var menu = new ContextMenuStrip { Font = Marka.Yazi(10f) };
         menu.Items.Add(new ToolStripMenuItem("Aç", null, (_, _) => GorevAc(g.Id)) { ShortcutKeyDisplayString = "Enter" });
+        if (Benim)
+            menu.Items.Add(new ToolStripMenuItem($"Projeye git: {g.ProjeAdi}", null, (_, _) => (FindForm() as AnaForm)?.ProjeAc(g.ProjeId)));
         menu.Items.Add(new ToolStripSeparator());
 
         var durum = new ToolStripMenuItem("Durumu değiştir");
-        foreach (var d in _durumlar)
+        var durumlar = Benim && _projeDurumlari.TryGetValue(g.ProjeId, out var pd) ? pd : _durumlar;
+        foreach (var d in durumlar)
             durum.DropDownItems.Add(new ToolStripMenuItem(d.Ad, null, async (_, _) => await TasiAsync(g.Id, d, null)) { Checked = d.Id == g.DurumId });
 
         var kisi = new ToolStripMenuItem("Kişi ata");
         kisi.DropDownItems.Add(new ToolStripMenuItem("Bana ata", null, async (_, _) => await Ata(_oturum.KullaniciId, "sana")) { Enabled = g.AtananId != _oturum.KullaniciId });
         kisi.DropDownItems.Add(new ToolStripSeparator());
-        foreach (var u in _uyeler)
+        var uyeler = Benim ? _projeUyeleri.GetValueOrDefault(g.ProjeId) ?? [] : _uyeler;
+        foreach (var u in uyeler)
             kisi.DropDownItems.Add(new ToolStripMenuItem(u.AdSoyad, null, async (_, _) => await Ata(u.KullaniciId, u.AdSoyad)) { Checked = u.KullaniciId == g.AtananId });
         kisi.DropDownItems.Add(new ToolStripSeparator());
         kisi.DropDownItems.Add(new ToolStripMenuItem("Atamayı kaldır", null, async (_, _) => await Ata(null, null)) { Enabled = g.AtananId is not null });
@@ -419,6 +509,17 @@ public sealed class ProjeDetayModulu : XtraUserControl, IYenilenebilir
     private void FiltreMenusu()
     {
         var menu = new ContextMenuStrip { Font = Marka.Yazi(10f) };
+        if (Benim)
+        {
+            menu.Items.Add(new ToolStripLabel("Proje") { ForeColor = Marka.SoluMetin });
+            foreach (var p in _kartlar.Select(k => (k.Gorev.ProjeId, k.Gorev.ProjeAdi)).Distinct().OrderBy(p => p.ProjeAdi))
+                menu.Items.Add(new ToolStripMenuItem(p.ProjeAdi, null, (_, _) =>
+                {
+                    if (!_projeFiltresi.Remove(p.ProjeId)) _projeFiltresi.Add(p.ProjeId);
+                    KartlariDiz();
+                }) { Checked = _projeFiltresi.Contains(p.ProjeId) });
+            menu.Items.Add(new ToolStripSeparator());
+        }
         menu.Items.Add(new ToolStripLabel("Öncelik") { ForeColor = Marka.SoluMetin });
         foreach (var o in Enum.GetValues<Oncelik>().Reverse())
             menu.Items.Add(new ToolStripMenuItem(Metinler.Oncelik(o), null, (_, _) =>
@@ -432,6 +533,7 @@ public sealed class ProjeDetayModulu : XtraUserControl, IYenilenebilir
         menu.Items.Add("Filtreleri temizle", null, (_, _) =>
         {
             _oncelikFiltresi.Clear();
+            _projeFiltresi.Clear();
             _sadeceGeciken = false;
             _cipBenim.Secili = false;
             _txtAra.Text = "";
@@ -470,6 +572,7 @@ internal sealed class KanbanSutunu : Control
 
     private readonly Color _renk;
     private readonly bool _duzenler;
+    private readonly bool _hizliEkle;
     private readonly SutunListesi _liste = new();
     private readonly TextEdit _txtEkle = new();
     private readonly Panel _yerTutucu = new() { Height = 4, Width = 200, BackColor = Marka.Yesil, Margin = new Padding(8, 0, 0, 6) };
@@ -484,11 +587,12 @@ internal sealed class KanbanSutunu : Control
     /// <summary>(görev Id, görünen listede bırakıldığı sıra; null = en alt)</summary>
     public event Action<int, int?>? Birakildi;
 
-    public KanbanSutunu(DurumDto durum, Color renk, bool duzenler)
+    public KanbanSutunu(DurumDto durum, Color renk, bool duzenler, bool hizliEkle)
     {
         Durum = durum;
         _renk = renk;
         _duzenler = duzenler;
+        _hizliEkle = hizliEkle;
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
         BackColor = Marka.Zemin;
 
@@ -525,7 +629,8 @@ internal sealed class KanbanSutunu : Control
     {
         _toplam = toplam;
         _liste.BosMetin = filtreVar && toplam > 0 ? "Filtreye uyan görev yok."
-            : _duzenler ? "Görev yok. Kartları buraya sürükleyebilir ya da aşağıdan ekleyebilirsin." : "Görev yok.";
+            : _hizliEkle ? "Görev yok. Kartları buraya sürükleyebilir ya da aşağıdan ekleyebilirsin."
+            : _duzenler ? "Görev yok. Kartları buraya sürükleyebilirsin." : "Görev yok.";
         _liste.SuspendLayout();
         foreach (Control c in _liste.Controls.Cast<Control>().ToList())
         {
@@ -558,7 +663,7 @@ internal sealed class KanbanSutunu : Control
 
     public void HizliEkleAc()
     {
-        if (!_duzenler) return;
+        if (!_hizliEkle) return;
         _txtEkle.Visible = true;
         OnLayout(new LayoutEventArgs(this, null));
         _txtEkle.Focus();
@@ -575,7 +680,8 @@ internal sealed class KanbanSutunu : Control
     protected override void OnLayout(LayoutEventArgs e)
     {
         base.OnLayout(e);
-        const int ust = 48, alt = 48;
+        const int ust = 48;
+        var alt = _hizliEkle ? 48 : 8;
         _liste.SetBounds(0, ust, Width, Math.Max(40, Height - ust - alt));
         foreach (Control c in _liste.Controls) c.Width = KartGenisligi;
         _yerTutucu.Width = KartGenisligi;
@@ -596,7 +702,7 @@ internal sealed class KanbanSutunu : Control
         using var kucuk = Marka.Kalin(8.5f);
         Cizim.Etiket(g, _toplam.ToString(), kucuk, new Point(34 + adW + 4, 15), Marka.KremAcik, Marka.SoluMetin);
 
-        if (_duzenler && !_txtEkle.Visible)
+        if (_hizliEkle && !_txtEkle.Visible)
         {
             if (_ekleUzerinde) Cizim.YuvarlakDoldur(g, _ekleAlani, 6, Marka.Kenar);
             using var yazi = Marka.Yazi(10f);
@@ -608,7 +714,7 @@ internal sealed class KanbanSutunu : Control
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
-        var uzerinde = _duzenler && _ekleAlani.Contains(e.Location);
+        var uzerinde = _hizliEkle && _ekleAlani.Contains(e.Location);
         Cursor = uzerinde ? Cursors.Hand : Cursors.Default;
         if (uzerinde != _ekleUzerinde) { _ekleUzerinde = uzerinde; Invalidate(_ekleAlani); }
     }
@@ -622,7 +728,7 @@ internal sealed class KanbanSutunu : Control
     protected override void OnMouseClick(MouseEventArgs e)
     {
         base.OnMouseClick(e);
-        if (_ekleAlani.Contains(e.Location)) HizliEkleAc();
+        if (_hizliEkle && _ekleAlani.Contains(e.Location)) HizliEkleAc();
     }
 
     // ---------- Sürükle bırak ----------
@@ -712,9 +818,12 @@ internal sealed class KanbanKarti : Control
     public event Action? Secildi;
     public event Action<Point>? SagTiklandi;
 
-    public KanbanKarti(KanbanGorevDto gorev)
+    private readonly bool _projeGoster;
+
+    public KanbanKarti(KanbanGorevDto gorev, bool projeGoster = false)
     {
         Gorev = gorev;
+        _projeGoster = projeGoster;
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint
                  | ControlStyles.ResizeRedraw | ControlStyles.Selectable, true);
         BackColor = Marka.BarZemin;
@@ -732,7 +841,7 @@ internal sealed class KanbanKarti : Control
         return Math.Min(h, 3 * f.Height);
     }
 
-    private int Yukseklik(int w) => 14 + (UstSatirVar ? 30 : 0) + BaslikYuksekligi(w) + 14 + 26 + 12;
+    private int Yukseklik(int w) => 14 + (_projeGoster ? 24 : 0) + (UstSatirVar ? 30 : 0) + BaslikYuksekligi(w) + 14 + 26 + 12;
 
     protected override void OnResize(EventArgs e)
     {
@@ -754,6 +863,16 @@ internal sealed class KanbanKarti : Control
         const int x = 14;
         var y = 14;
         using var etiket = Marka.Yazi(8.5f);
+        if (_projeGoster)
+        {
+            // Görevin ait olduğu proje
+            using var pSimge = Marka.Simge(8.5f);
+            using var pYazi = Marka.Kalin(8.5f);
+            TextRenderer.DrawText(g, "\uE8B7", pSimge, new Point(x, y + 1), Marka.Kiremit);
+            TextRenderer.DrawText(g, o.ProjeAdi, pYazi, new Rectangle(x + 18, y - 1, Width - 2 * x - 18, 18), Marka.Kiremit,
+                TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding | TextFormatFlags.VerticalCenter);
+            y += 24;
+        }
         if (UstSatirVar)
         {
             var ex = x;
@@ -804,7 +923,7 @@ internal sealed class KanbanKarti : Control
         if (o.KapaliMi)
             Bilgi("", "Bitti", Marka.Yesil);
 
-        if (o.AtananAdi is { } ad)
+        if (o.AtananAdi is { } ad && !_projeGoster)
             Cizim.Avatar(g, new Rectangle(Width - 14 - 26, ortaY - 13, 26, 26), ad);
     }
 

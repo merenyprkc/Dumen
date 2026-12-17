@@ -17,7 +17,9 @@ public class GorevDetayTestleri
         public DumenDbContext CreateDbContext() => new(o);
     }
 
-    private static async Task<(GorevServisi Gorevler, GorevDetayServisi Detay, int ProjeId, IReadOnlyList<DurumDto> Durumlar)> HazirlaAsync()
+    private int? _ben;
+
+    private async Task<(GorevServisi Gorevler, GorevDetayServisi Detay, int ProjeId, IReadOnlyList<DurumDto> Durumlar)> HazirlaAsync()
     {
         var oturum = new MasaustuOturum();
         var options = new DbContextOptionsBuilder<DumenDbContext>()
@@ -29,6 +31,7 @@ public class GorevDetayTestleri
         await new VeritabaniHazirlayici(fabrika, hasher, NullLogger<VeritabaniHazirlayici>.Instance).HazirlaAsync();
         (await new KimlikServisi(fabrika, hasher, oturum).GirisYapAsync("admin", "Dumen123!")).Basarili.ShouldBeTrue();
 
+        _ben = oturum.KullaniciId;
         var projeId = await new ProjeServisi(fabrika, oturum).KaydetAsync(new ProjeKaydetDto { Kod = "T1", Ad = "Test" });
         var detay = new GorevDetayServisi(fabrika, oturum);
         return (new GorevServisi(fabrika, oturum), detay, projeId, await detay.DurumlariGetirAsync(projeId));
@@ -110,5 +113,17 @@ public class GorevDetayTestleri
         d.Yorumlar.Single().Icerik.ShouldBe("Başladım");
         d.Yorumlar.Single().BenimMi.ShouldBeTrue();
         (await detay.PanoGetirAsync(projeId)).Single().YorumSayisi.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task Gorevlerim_yalnizca_bana_atananlari_proje_adiyla_getirir()
+    {
+        var (gorevler, detay, projeId, _) = await HazirlaAsync();
+        await gorevler.KaydetAsync(new GorevKaydetDto { ProjeId = projeId, Baslik = "Benim", AtananId = _ben });
+        await GorevEkle(gorevler, projeId, "Kimsenin");
+
+        var liste = await detay.GorevlerimAsync();
+        liste.Single().Gorev.Baslik.ShouldBe("Benim");
+        liste.Single().Gorev.ProjeAdi.ShouldBe("Test");
     }
 }

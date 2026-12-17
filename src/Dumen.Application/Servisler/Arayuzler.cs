@@ -36,6 +36,8 @@ public interface IGorevDetayServisi
 {
     Task<IReadOnlyList<DurumDto>> DurumlariGetirAsync(int projeId, CancellationToken ct = default);
     Task<IReadOnlyList<KanbanGorevDto>> PanoGetirAsync(int projeId, CancellationToken ct = default);
+    /// <summary>Bana atanan görevler (arşivdeki projeler hariç). Biten görevlerden yalnızca son 14 günde bitenler gelir.</summary>
+    Task<IReadOnlyList<KanbanGorevDto>> GorevlerimAsync(CancellationToken ct = default);
     Task<GorevDetayDto?> DetayGetirAsync(int gorevId, CancellationToken ct = default);
 
     /// <summary>Görevi bir sütuna taşır; sira, hedef sütundaki yeni yeridir (0 en üst, null en alt).</summary>

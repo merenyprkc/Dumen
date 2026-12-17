@@ -22,9 +22,23 @@ public sealed class GorevDetayServisi(IDbContextFactory<DumenDbContext> fabrika,
     public async Task<IReadOnlyList<KanbanGorevDto>> PanoGetirAsync(int projeId, CancellationToken ct = default)
     {
         await using var db = await fabrika.CreateDbContextAsync(ct);
-        var gorevler = await Sorgular.GorevOzeti(db.Gorevler.AsNoTracking().Where(g => g.ProjeId == projeId)
-            .OrderBy(g => g.Sira).ThenBy(g => g.Id)).ToListAsync(ct);
-        var sayilar = await db.Gorevler.AsNoTracking().Where(g => g.ProjeId == projeId)
+        return await KanbanAsync(db, db.Gorevler.Where(g => g.ProjeId == projeId), ct);
+    }
+
+    public async Task<IReadOnlyList<KanbanGorevDto>> GorevlerimAsync(CancellationToken ct = default)
+    {
+        var ben = oturum.KullaniciId;
+        var sinir = DateTime.Now.AddDays(-14);
+        await using var db = await fabrika.CreateDbContextAsync(ct);
+        return await KanbanAsync(db, db.Gorevler.Where(g => g.AtananId == ben && !g.Proje.ArsivMi
+            && (g.Durum == null || !g.Durum.KapanisDurumuMu || (g.GuncellemeTarihi ?? g.OlusturmaTarihi) >= sinir)), ct);
+    }
+
+    private static async Task<IReadOnlyList<KanbanGorevDto>> KanbanAsync(DumenDbContext db, IQueryable<Gorev> sorgu, CancellationToken ct)
+    {
+        sorgu = sorgu.AsNoTracking();
+        var gorevler = await Sorgular.GorevOzeti(sorgu.OrderBy(g => g.Sira).ThenBy(g => g.Id)).ToListAsync(ct);
+        var sayilar = await sorgu
             .Select(g => new
             {
                 g.Id,

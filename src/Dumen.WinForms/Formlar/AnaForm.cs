@@ -142,7 +142,7 @@ public partial class AnaForm : XtraForm
         {
             case "pano": Goster<AnaPanelModulu>(anahtar); break;
             case "projeler": Goster<ProjeListesiModulu>(anahtar); break;
-            case "gorevler": Goster<AnaSayfaModulu>(anahtar); break;
+            case "gorevler": Goster(anahtar, () => ActivatorUtilities.CreateInstance<ProjeDetayModulu>(_servisler, 0)); break;
             case "takvim": Goster(anahtar, () => new YakindaModulu("Takvim", "Görevlerini ve teslim tarihlerini takvimde göreceksin.")); break;
             case "ekip": Goster(anahtar, () => new YakindaModulu("Ekip", "Ekip arkadaşlarını, rollerini ve iş yüklerini burada göreceksin.")); break;
             case "raporlar": Goster(anahtar, () => new YakindaModulu("Raporlar", "Proje ilerlemesi, iş yükü ve zaman raporları burada olacak.")); break;
@@ -231,6 +231,9 @@ public partial class AnaForm : XtraForm
         menu.Items.Add("Çıkış yap", null, (_, _) => System.Windows.Forms.Application.Restart());
         menu.Show(_ust.AvatarKontrolu, new Point(_ust.AvatarKontrolu.Width - menu.Width, _ust.AvatarKontrolu.Height + 6));
     }
+
+    /// <summary>Kısa "Yeni görev" penceresini açar (Ctrl+N ile aynı).</summary>
+    public void YeniGorevAc() => YeniGorev();
 
     private async void YeniGorev()
     {

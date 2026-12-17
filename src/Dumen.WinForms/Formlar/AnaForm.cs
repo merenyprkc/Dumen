@@ -233,13 +233,31 @@ public partial class AnaForm : XtraForm
     }
 
     /// <summary>Kısa "Yeni görev" penceresini açar (Ctrl+N ile aynı).</summary>
-    public void YeniGorevAc() => YeniGorev();
+    /// <param name="projeId">Formda seçili gelecek proje.</param>
+    /// <param name="durumId">Görevin ekleneceği sütun (durum).</param>
+    public void YeniGorevAc(int? projeId = null, int? durumId = null) => YeniGorev(projeId, durumId);
 
-    private async void YeniGorev()
+    private void YeniGorev() => YeniGorev(null, null);
+
+    private async void YeniGorev(int? projeId, int? durumId)
     {
         using var f = ActivatorUtilities.CreateInstance<HizliGorevFormu>(_servisler);
+        // Bir proje panosundayken (Ctrl+N dahil) o proje seçili gelir
+        f.BaslangicProjeId = projeId ?? (AktifEkran is ProjeDetayModulu { ProjeId: > 0 } pano ? pano.ProjeId : null);
+        f.DurumId = durumId;
         if (f.ShowDialog(this) != DialogResult.OK) return;
-        Bildirim.Goster(this, $"\"{f.Baslik}\" görevi eklendi.");
+        var id = f.EklenenId;
+        var gorevler = _servisler.GetRequiredService<IGorevServisi>();
+        Bildirim.Goster(this, $"\"{f.Baslik}\" görevi eklendi.", async () =>
+        {
+            try
+            {
+                await gorevler.SilAsync(id);
+                if (AktifEkran is IYenilenebilir y2) y2.Yenile();
+                await RozetleriGuncelleAsync();
+            }
+            catch (Exception ex) { Program.HataGoster(ex); }
+        });
         if (AktifEkran is IYenilenebilir y) y.Yenile();
         await RozetleriGuncelleAsync();
     }

@@ -29,6 +29,15 @@ public sealed class HizliGorevFormu : XtraForm
 
     public string Baslik => _txtBaslik.Text.Trim();
 
+    /// <summary>Açılışta seçili gelecek proje (proje panosundan açılınca o proje).</summary>
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public int? BaslangicProjeId { get; set; }
+    /// <summary>Görevin ekleneceği durum (panoda bir sütundan açılınca o sütun); yoksa projenin ilk durumu.</summary>
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public int? DurumId { get; set; }
+    /// <summary>Eklenen görevin Id'si ("Geri al" için).</summary>
+    public int EklenenId { get; private set; }
+
     public HizliGorevFormu(IProjeServisi projeler, IGorevServisi gorevler, IOturum oturum)
     {
         _projeler = projeler;
@@ -106,7 +115,8 @@ public sealed class HizliGorevFormu : XtraForm
                 _btnEkle.Enabled = false;
                 return;
             }
-            _cmbProje.EditValue = projeler.Any(p => p.Id == _sonProjeId) ? _sonProjeId : projeler[0].Id;
+            _cmbProje.EditValue = projeler.Any(p => p.Id == BaslangicProjeId) ? BaslangicProjeId
+                : projeler.Any(p => p.Id == _sonProjeId) ? _sonProjeId : projeler[0].Id;
         }
         catch (Exception ex)
         {
@@ -135,9 +145,10 @@ public sealed class HizliGorevFormu : XtraForm
         _btnEkle.Enabled = false;
         try
         {
-            await _gorevler.KaydetAsync(new GorevKaydetDto
+            EklenenId = await _gorevler.KaydetAsync(new GorevKaydetDto
             {
                 ProjeId = projeId,
+                DurumId = projeId == BaslangicProjeId ? DurumId : null,
                 Baslik = Baslik,
                 AtananId = _cmbAtanan.EditValue as int?,
                 BitisTarihi = _dtBitis.EditValue as DateTime?,

@@ -91,7 +91,7 @@ public sealed class ProjeDetayModulu : XtraUserControl, IYenilenebilir
 
         if (!Benim)
         {
-            _btnGorev.Click += (_, _) => _sutunlar.FirstOrDefault()?.HizliEkleAc();
+            _btnGorev.Click += (_, _) => (FindForm() as AnaForm)?.YeniGorevAc(ProjeId, _durumlar.FirstOrDefault()?.Id);
             _btnAyarlar.Click += (_, _) => ProjeAyarlari();
             _btnAyarlar.Visible = _oturum.YetkisiVarMi(Yetkiler.ProjeAyarYonet);
         }
@@ -250,6 +250,7 @@ public sealed class ProjeDetayModulu : XtraUserControl, IYenilenebilir
             var renk = durum.KapanisMi ? Marka.Yesil : (i % 3) switch { 0 => Marka.SoluMetin, 1 => ColorTranslator.FromHtml("#4C6B8A"), _ => Marka.Kiremit };
             var sutun = new KanbanSutunu(durum, renk, Duzenler, hizliEkle: Duzenler && !Benim);
             sutun.HizliEklendi += async baslik => await HizliEkleAsync(durum, baslik);
+            sutun.EkleIstendi += () => (FindForm() as AnaForm)?.YeniGorevAc(ProjeId, durum.Id);
             sutun.Birakildi += async (gorevId, sira) => await TasiAsync(gorevId, durum, sira);
             _sutunlar.Add(sutun);
             _pano.Controls.Add(sutun);
@@ -584,6 +585,8 @@ internal sealed class KanbanSutunu : Control
     public IEnumerable<int> GorunenIdler => _liste.Controls.OfType<KanbanKarti>().Select(k => k.Gorev.Gorev.Id);
 
     public event Action<string>? HizliEklendi;
+    /// <summary>"＋ Görev ekle"ye tıklandı; dinleyen varsa satır içi kutu yerine yeni görev penceresi açılır.</summary>
+    public event Action? EkleIstendi;
     /// <summary>(görev Id, görünen listede bırakıldığı sıra; null = en alt)</summary>
     public event Action<int, int?>? Birakildi;
 
@@ -728,7 +731,9 @@ internal sealed class KanbanSutunu : Control
     protected override void OnMouseClick(MouseEventArgs e)
     {
         base.OnMouseClick(e);
-        if (_hizliEkle && _ekleAlani.Contains(e.Location)) HizliEkleAc();
+        if (!_hizliEkle || !_ekleAlani.Contains(e.Location)) return;
+        if (EkleIstendi is not null) EkleIstendi();
+        else HizliEkleAc();
     }
 
     // ---------- Sürükle bırak ----------

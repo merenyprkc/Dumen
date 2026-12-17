@@ -1,3 +1,4 @@
+using DevExpress.AIIntegration.Blazor.Chat.WebView;
 using DevExpress.XtraEditors;
 using Dumen.Application.Dto;
 using Dumen.Application.Oturum;
@@ -61,11 +62,30 @@ public partial class AnaForm : XtraForm
         _ust.ZilTiklandi += () => Ac("gorevler");
         _ust.AvatarTiklandi += AvatarMenusu;
 
-        // Yerleşim sırası: içerik (Fill) önce, sonra menü (Left), en son üst çubuk (Top) eklenir
         Controls.Add(_icerik);
         Controls.Add(_menu);
         Controls.Add(_ust);
+        // Yerleşim sırası açıkça verilir: önce üst çubuk tam genişlikte, sonra sol menü,
+        // içerik alanı en önde kalıp geriye kalan boşluğu doldurur (menünün altına girmez)
+        _menu.SendToBack();
+        _ust.SendToBack();
+        _icerik.BringToFront();
         ResumeLayout(true);
+
+        AsistaniTurkcelestir();
+    }
+
+    /// <summary>Asistan panelindeki yazılar Türkçe; altta tasarımdaki hızlı öneri düğmeleri.</summary>
+    private void AsistaniTurkcelestir()
+    {
+        aiChat.EmptyStateText = "Merhaba! Projelerini okuyup yardım ederim. Bir şey sor ya da aşağıdaki önerilerden birini seç.";
+        aiChat.InputBoxNullText = "Bir şey sor ya da iste...";
+        aiChat.SetPromptSuggestions([
+            new PromptSuggestion("Bu haftaki teslimlerim", "Bu hafta bitmesi gerekenler", "Bu hafta teslim etmem gereken görevleri tarihleriyle listele."),
+            new PromptSuggestion("Projeyi özetle", "Durum, ilerleme ve gecikmeler", "Projelerimin durumunu kısaca özetle: ilerleme yüzdeleri ve geciken görevler."),
+            new PromptSuggestion("Riskleri bul", "Gecikebilecek işler", "Projelerimde gecikme riski olan görevleri ve nedenlerini söyle."),
+            new PromptSuggestion("Görev oluştur", "Ne yapılacağını anlat", "Yeni bir görev eklemek istiyorum. Hangi bilgileri vermem gerektiğini sor."),
+        ]);
     }
 
     protected override void OnShown(EventArgs e)
@@ -214,3 +234,4 @@ public partial class AnaForm : XtraForm
         }
     }
 }
+

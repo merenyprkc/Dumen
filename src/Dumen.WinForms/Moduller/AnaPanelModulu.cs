@@ -102,11 +102,11 @@ public sealed class AnaPanelModulu : XtraUserControl, IYenilenebilir
         kart.Resize += (_, _) => b.Location = new Point(kart.Width - b.Width - 20, 22);
     }
 
-    /// <summary>Yerleşim: içerik en fazla 1100px genişlikte, sola yaslı, 32px kenar boşluğu.</summary>
+    /// <summary>Yerleşim: içerik ekranın tamamına yayılır (çok geniş ekranda en fazla 1600px), 32px kenar boşluğu.</summary>
     private void Yerlestir()
     {
         const int kenar = 32, aralik = 16;
-        var genislik = Math.Clamp(_kaydirma.ClientSize.Width - 2 * kenar, 560, 1100);
+        var genislik = Math.Clamp(_kaydirma.ClientSize.Width - 2 * kenar, 560, 1600);
         var y = 28;
 
         _lblSelam.Location = new Point(kenar, y);

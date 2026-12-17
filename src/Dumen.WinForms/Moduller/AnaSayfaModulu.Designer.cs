@@ -48,7 +48,7 @@ namespace Dumen.WinForms.Moduller
             this.gridView.Name = "gridView";
             this.gridView.OptionsBehavior.Editable = false;
             this.gridView.OptionsFind.AlwaysVisible = true;
-            this.gridView.OptionsView.ShowGroupPanel = true;
+            this.gridView.OptionsView.ShowGroupPanel = false;
             this.gridView.ViewCaption = "Bana atanan açık görevler";
             this.gridView.OptionsView.ShowViewCaption = true;
             //

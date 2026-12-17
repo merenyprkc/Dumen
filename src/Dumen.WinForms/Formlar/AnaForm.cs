@@ -1,20 +1,28 @@
-using DevExpress.XtraBars.Navigation;
 using DevExpress.XtraEditors;
+using Dumen.Application.Dto;
 using Dumen.Application.Oturum;
+using Dumen.Application.Servisler;
 using Dumen.Domain;
+using Dumen.WinForms.Arayuz;
 using Dumen.WinForms.Moduller;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Dumen.WinForms.Formlar;
 
 /// <summary>
-/// Ana kabuk: üstte ince bir çubuk (ayarlar dişlisi ve asistan düğmesi), solda Accordion menü,
-/// ortada sekmeli belge alanı, sağda AI asistan paneli. Her menü öğesi bir modülü sekme olarak açar.
+/// Ana kabuk: üstte ince çubuk (arama, Asistan, bildirim, Ayarlar, avatar), solda daraltılabilir menü,
+/// ortada tek bir içerik alanı, sağda açılıp kapanan asistan paneli. Menü öğesi seçilince ilgili
+/// ekran içerik alanında gösterilir; açılan ekranlar bellekte tutulur.
 /// </summary>
 public partial class AnaForm : XtraForm
 {
     private readonly IServiceProvider _servisler;
     private readonly IOturum _oturum;
+    private readonly UstCubuk _ust;
+    private readonly GezinmeMenusu _menu = new();
+    private readonly Panel _icerik = new() { Dock = DockStyle.Fill, BackColor = Marka.Zemin };
+    private readonly Dictionary<string, Control> _ekranlar = [];
+    private readonly AramaSonuclari _arama;
 
     public AnaForm(IServiceProvider servisler, IOturum oturum)
     {
@@ -22,86 +30,187 @@ public partial class AnaForm : XtraForm
         _oturum = oturum;
         InitializeComponent();
 
-        lblKullanici.Text = _oturum.AdSoyad;
+        _ust = new UstCubuk(_oturum.AdSoyad ?? "");
+        KabuguKur();
+        _arama = new AramaSonuclari(_ust.Arama, servisler.GetRequiredService<IProjeServisi>(),
+            servisler.GetRequiredService<IGorevServisi>(), AramaSonucuSecildi);
 
-        // Üst çubuk marka renginde: yeşil zemin, krem yazı
-        pnlUst.Appearance.BackColor = Marka.Yesil;
-        pnlUst.Appearance.Options.UseBackColor = true;
-        pnlUst.BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder;
-        lblBaslik.Appearance.ForeColor = Marka.Krem;
-        lblKullanici.Appearance.ForeColor = Marka.Krem;
-        aceYonetim.Visible = _oturum.YetkisiVarMi(Yetkiler.KullaniciYonet);
-        btnAsistan.Enabled = _oturum.YetkisiVarMi(Yetkiler.AiKullan);
-        dpAsistan.Visibility = btnAsistan.Enabled
+        var aiVar = _oturum.YetkisiVarMi(Yetkiler.AiKullan);
+        _ust.BtnAsistan.Visible = aiVar;
+        dpAsistan.Visibility = aiVar
             ? DevExpress.XtraBars.Docking.DockVisibility.Visible
             : DevExpress.XtraBars.Docking.DockVisibility.Hidden;
+    }
+
+    private void KabuguKur()
+    {
+        SuspendLayout();
+        BackColor = Marka.Zemin;
+
+        _menu.Ekle("pano", "", "Pano");
+        _menu.Ekle("projeler", "", "Projeler");
+        _menu.Ekle("gorevler", "", "Görevler");
+        _menu.Ekle("takvim", "", "Takvim");
+        _menu.Ekle("ekip", "", "Ekip");
+        _menu.Ekle("raporlar", "", "Raporlar");
+        _menu.OgeSecildi += Ac;
+        _menu.YeniGorevIstendi += YeniGorev;
+
+        _ust.BtnAsistan.Click += (_, _) => AsistanAcKapat();
+        _ust.AyarlarTiklandi += AyarlariAc;
+        _ust.ZilTiklandi += () => Ac("gorevler");
+        _ust.AvatarTiklandi += AvatarMenusu;
+
+        // Yerleşim sırası: içerik (Fill) önce, sonra menü (Left), en son üst çubuk (Top) eklenir
+        Controls.Add(_icerik);
+        Controls.Add(_menu);
+        Controls.Add(_ust);
+        ResumeLayout(true);
     }
 
     protected override void OnShown(EventArgs e)
     {
         base.OnShown(e);
-        ModulAc<AnaPanelModulu>("Ana panel");
+        Ac("pano");
+        _ = RozetleriGuncelleAsync();
     }
 
-    /// <summary>Kısayollar: F5 açık ekranı yeniler, Ctrl+K asistan panelini açıp kapatır.</summary>
+    /// <summary>Menüdeki "Görevler" sayısı ve zil rozeti: açık ve geciken görevlerim.</summary>
+    public async Task RozetleriGuncelleAsync()
+    {
+        try
+        {
+            var gorevler = await _servisler.GetRequiredService<IGorevServisi>().BanaAtananlarAsync();
+            _menu.RozetAyarla("gorevler", gorevler.Count);
+            _ust.ZilRozeti = gorevler.Count(g => g.GeciktiMi || g.BitisTarihi?.Date == DateTime.Today);
+        }
+        catch
+        {
+            // Rozetler yardımcı bilgi; alınamazsa ekran yine çalışır
+        }
+    }
+
+    /// <summary>Kısayollar: Ctrl+K arama, Ctrl+J asistan, Ctrl+N yeni görev, F5 yenile.</summary>
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
         switch (keyData)
         {
             case Keys.F5:
-                if (tabbedView.ActiveDocument?.Control is IYenilenebilir y) y.Yenile();
+                if (AktifEkran is IYenilenebilir y) y.Yenile();
+                _ = RozetleriGuncelleAsync();
                 return true;
             case Keys.Control | Keys.K:
+                _ust.Arama.Focus();
+                _ust.Arama.SelectAll();
+                return true;
+            case Keys.Control | Keys.J:
                 AsistanAcKapat();
+                return true;
+            case Keys.Control | Keys.N:
+                YeniGorev();
                 return true;
         }
         return base.ProcessCmdKey(ref msg, keyData);
     }
 
-    /// <summary>Modülü yeni sekmede açar; zaten açıksa o sekmeye geçer.</summary>
+    private Control? AktifEkran => _icerik.Controls.Count > 0 ? _icerik.Controls[0] : null;
+
+    /// <summary>Menü anahtarına göre ekranı açar.</summary>
+    public void Ac(string anahtar)
+    {
+        switch (anahtar)
+        {
+            case "pano": Goster<AnaPanelModulu>(anahtar); break;
+            case "projeler": Goster<ProjeListesiModulu>(anahtar); break;
+            case "gorevler": Goster<AnaSayfaModulu>(anahtar); break;
+            case "takvim": Goster(anahtar, () => new YakindaModulu("Takvim", "Görevlerini ve teslim tarihlerini takvimde göreceksin.")); break;
+            case "ekip": Goster(anahtar, () => new YakindaModulu("Ekip", "Ekip arkadaşlarını, rollerini ve iş yüklerini burada göreceksin.")); break;
+            case "raporlar": Goster(anahtar, () => new YakindaModulu("Raporlar", "Proje ilerlemesi, iş yükü ve zaman raporları burada olacak.")); break;
+        }
+    }
+
+    /// <summary>Eski modüllerin kullandığı ad; ekranı menüdeki karşılığıyla açar.</summary>
     public void ModulAc<T>(string baslik) where T : Control
     {
-        var mevcut = tabbedView.Documents.FirstOrDefault(d => d.Control is T);
-        if (mevcut is not null)
-        {
-            tabbedView.Controller.Activate(mevcut);
-            return;
-        }
-
-        var modul = ActivatorUtilities.CreateInstance<T>(_servisler);
-        modul.Text = baslik;
-        var belge = tabbedView.AddDocument(modul);
-        belge.Caption = baslik;
-        tabbedView.Controller.Activate(belge);
+        var anahtar = typeof(T) == typeof(ProjeListesiModulu) ? "projeler"
+            : typeof(T) == typeof(AnaSayfaModulu) ? "gorevler" : "pano";
+        Ac(anahtar);
     }
 
-    private void accordion_ElementClick(object? sender, ElementClickEventArgs e)
+    private void Goster<T>(string anahtar) where T : Control =>
+        Goster(anahtar, () => ActivatorUtilities.CreateInstance<T>(_servisler));
+
+    private void Goster(string anahtar, Func<Control> olustur)
     {
-        if (e.Element.Style != ElementStyle.Item) return;
-        switch (e.Element.Name)
+        _menu.Sec(anahtar);
+        if (!_ekranlar.TryGetValue(anahtar, out var ekran))
         {
-            case nameof(aceAnaSayfa): ModulAc<AnaPanelModulu>("Ana panel"); break;
-            case nameof(aceProjeler): ModulAc<ProjeListesiModulu>("Projeler"); break;
-            case nameof(aceGorevler): ModulAc<AnaSayfaModulu>("Görevlerim"); break;
-            default:
-                XtraMessageBox.Show($"'{e.Element.Text}' ekranı henüz hazır değil.", "Dümen");
-                break;
+            ekran = olustur();
+            ekran.Dock = DockStyle.Fill;
+            _ekranlar[anahtar] = ekran;
         }
-    }
+        else if (ekran is IYenilenebilir y)
+        {
+            y.Yenile(); // geri dönülen ekran güncel veriyi göstersin
+        }
 
-    private void btnAsistan_Click(object? sender, EventArgs e) => AsistanAcKapat();
+        if (AktifEkran == ekran) return;
+        _icerik.SuspendLayout();
+        _icerik.Controls.Clear();
+        _icerik.Controls.Add(ekran);
+        _icerik.ResumeLayout();
+    }
 
     private void AsistanAcKapat()
     {
-        if (!btnAsistan.Enabled) return;
+        if (!_ust.BtnAsistan.Visible) return;
         dpAsistan.Visibility = dpAsistan.Visibility == DevExpress.XtraBars.Docking.DockVisibility.Visible
             ? DevExpress.XtraBars.Docking.DockVisibility.Hidden
             : DevExpress.XtraBars.Docking.DockVisibility.Visible;
     }
 
-    private void btnAyarlar_Click(object? sender, EventArgs e)
+    private void AyarlariAc()
     {
         using var ayarlar = ActivatorUtilities.CreateInstance<AyarlarFormu>(_servisler);
         ayarlar.ShowDialog(this);
+    }
+
+    private void AvatarMenusu()
+    {
+        var menu = new ContextMenuStrip { Font = Marka.Yazi(10f), ShowImageMargin = false };
+        menu.Items.Add(new ToolStripLabel(_oturum.AdSoyad) { Font = Marka.Kalin(10f), ForeColor = Marka.Metin });
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add("Ayarlar", null, (_, _) => AyarlariAc());
+        menu.Items.Add("Şifremi değiştir", null, (_, _) =>
+        {
+            using var f = new SifreDegistirFormu(_servisler.GetRequiredService<IKimlikServisi>());
+            f.ShowDialog(this);
+        });
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add("Çıkış yap", null, (_, _) => System.Windows.Forms.Application.Restart());
+        menu.Show(_ust.AvatarKontrolu, new Point(_ust.AvatarKontrolu.Width - menu.Width, _ust.AvatarKontrolu.Height + 6));
+    }
+
+    private async void YeniGorev()
+    {
+        using var f = ActivatorUtilities.CreateInstance<HizliGorevFormu>(_servisler);
+        if (f.ShowDialog(this) != DialogResult.OK) return;
+        Bildirim.Goster(this, $"\"{f.Baslik}\" görevi eklendi.");
+        if (AktifEkran is IYenilenebilir y) y.Yenile();
+        await RozetleriGuncelleAsync();
+    }
+
+    private void AramaSonucuSecildi(object sonuc)
+    {
+        switch (sonuc)
+        {
+            case ProjeOzetDto p:
+                using (var f = new ProjeFormu(_servisler.GetRequiredService<IProjeServisi>(), p.Id))
+                    if (f.ShowDialog(this) == DialogResult.OK && AktifEkran is IYenilenebilir y) y.Yenile();
+                break;
+            case GorevOzetDto:
+                Ac("gorevler");
+                break;
+        }
     }
 }

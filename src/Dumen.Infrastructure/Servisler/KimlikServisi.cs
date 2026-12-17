@@ -20,10 +20,10 @@ public sealed class KimlikServisi(
     {
         await using var db = await fabrika.CreateDbContextAsync(ct);
         var k = await db.Kullanicilar.Include(x => x.Roller).ThenInclude(r => r.Yetkiler)
-            .SingleOrDefaultAsync(x => x.KullaniciAdi == kullaniciAdi, ct);
+            .FirstOrDefaultAsync(x => x.KullaniciAdi == kullaniciAdi || x.Eposta == kullaniciAdi, ct); // kullanıcı adı ya da e-posta
 
         if (k is null || !k.AktifMi)
-            return GirisSonucu.Hatali("Kullanıcı adı veya şifre hatalı.");
+            return GirisSonucu.Hatali("E-posta, kullanıcı adı ya da şifre hatalı.");
 
         if (k.KilitBitisTarihi is { } kilit && kilit > DateTime.Now)
             return GirisSonucu.Hatali($"Hesap kilitli. {kilit:HH:mm} sonrası tekrar deneyin.");
@@ -38,7 +38,7 @@ public sealed class KimlikServisi(
                 k.BasarisizGirisSayisi = 0;
             }
             await db.SaveChangesAsync(ct);
-            return GirisSonucu.Hatali("Kullanıcı adı veya şifre hatalı.");
+            return GirisSonucu.Hatali("E-posta, kullanıcı adı ya da şifre hatalı.");
         }
 
         if (dogrulama == PasswordVerificationResult.SuccessRehashNeeded)

@@ -34,7 +34,20 @@ public partial class ProjeListesiModulu : XtraUserControl, IYenilenebilir
             panelUst.Controls.Add(b);
             x += 108;
         }
+        _btnYeni.Appearance.BackColor = DevExpress.LookAndFeel.DXSkinColors.FillColors.Primary;
+        _btnYeni.Appearance.Options.UseBackColor = true;
         _btnYeni.Enabled = _oturum.YetkisiVarMi(Yetkiler.ProjeOlustur);
+
+        // Sade görünüm: gruplama şeridi gizli, arama kutusu Türkçe, durum ve öncelik Türkçe yazılır
+        gridView.OptionsView.ShowGroupPanel = false;
+        gridView.OptionsFind.FindNullPrompt = "Projelerde ara...";
+        gridView.OptionsFind.ShowFindButton = false;
+        gridView.OptionsFind.ShowClearButton = false;
+        gridView.CustomColumnDisplayText += (_, e) =>
+        {
+            if (e.Value is ProjeDurumu d) e.DisplayText = Metinler.Durum(d);
+            else if (e.Value is Oncelik o) e.DisplayText = Metinler.Oncelik(o);
+        };
         _btnDuzenle.Enabled = _btnArsiv.Enabled = _oturum.YetkisiVarMi(Yetkiler.ProjeAyarYonet);
 
         _btnYeni.Click += (_, _) => YeniProje();

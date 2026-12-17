@@ -28,6 +28,18 @@ public sealed record PanelDto(
 {
     public bool BosMu => Projeler.Count == 0 && Ekipler.Count == 0 && Gorevler.Count == 0;
 
+    private static DateTime HaftaSonu => DateTime.Today.AddDays(7 - ((int)DateTime.Today.DayOfWeek + 6) % 7 - 1); // pazar
+
+    /// <summary>Bu hafta (bugünden pazara kadar) teslim edilmesi gereken açık görevlerim.</summary>
+    public IReadOnlyList<GorevOzetDto> BuHaftakiTeslimler => Gorevler
+        .Where(g => g.BitisTarihi is { } t && t.Date >= DateTime.Today && t.Date <= HaftaSonu)
+        .OrderBy(g => g.BitisTarihi).ToList();
+
+    /// <summary>Bu ay bitiş tarihi olan, henüz tamamlanmamış projeler.</summary>
+    public int BuAyBitenProje => Projeler.Count(p =>
+        p.Durum is not (ProjeDurumu.Tamamlandi or ProjeDurumu.IptalEdildi) &&
+        p.BitisTarihi is { } t && t.Year == DateTime.Today.Year && t.Month == DateTime.Today.Month);
+
     /// <summary>Yapay zeka kapalıyken veya cevap vermezken gösterilen, kuralla yazılmış kısa özet.</summary>
     public string KisaOzet()
     {

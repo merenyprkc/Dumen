@@ -26,7 +26,7 @@ public sealed partial class KimlikServisi(
             .FirstOrDefaultAsync(x => x.KullaniciAdi == giris || x.Eposta == giris, ct); // kullanıcı adı ya da e-posta
 
         if (k is null || !k.AktifMi)
-            return GirisSonucu.Hatali("E-posta, kullanıcı adı ya da şifre hatalı.");
+            return GirisSonucu.Hatali("Bu e-posta ya da kullanıcı adıyla bir hesap yok. Hesabın yoksa aşağıdan \"Kaydol\"a tıkla.");
 
         if (k.KilitBitisTarihi is { } kilit && kilit > DateTime.Now)
             return GirisSonucu.Hatali($"Hesap kilitli. {kilit:HH:mm} sonrası tekrar deneyin.");

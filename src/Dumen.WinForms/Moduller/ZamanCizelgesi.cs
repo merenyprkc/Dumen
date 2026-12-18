@@ -25,6 +25,8 @@ internal sealed class ZamanCizelgesi : Control
     private const int CubukYuksekligi = 22;
     private static readonly Color Mavi = ColorTranslator.FromHtml("#4C6B8A");
 
+    private readonly ToolTip _ipucu = new();
+    private KilometretasiDto? _ipucuTas;
     private readonly HScrollBar _yatay = new();
     private readonly VScrollBar _dikey = new();
     private List<GorevOzetDto> _gorevler = [];
@@ -32,6 +34,10 @@ internal sealed class ZamanCizelgesi : Control
     private IReadOnlyList<DurumDto> _durumlar = [];
     private bool _duzenler;
     private Olcek _olcek = Olcek.Gun;
+
+    /// <summary>Görevlerim'de: satırda görevin projesi yazar, kilometre taşı eklenmez.</summary>
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public bool CokluProje { get; set; }
     private DateTime _ilkGun = DateTime.Today.AddDays(-14);
     private int _gunSayisi = 60;
 
@@ -190,8 +196,11 @@ internal sealed class ZamanCizelgesi : Control
 
         // Kilometre taşları: kesikli dikey çizgi ve üst şeritte elmas
         g.SetClip(new Rectangle(AlanX, UstYukseklik, AlanGenislik, Height - UstYukseklik - _yatay.Height));
-        foreach (var t in _taslar)
+        var etiketSonu = int.MinValue;
+        var siradaki = _taslar.OrderBy(t => t.Tarih).ToList();
+        for (var ti = 0; ti < siradaki.Count; ti++)
         {
+            var t = siradaki[ti];
             var x = GunX(t.Tarih) + GunPx / 2;
             using var kesik = new Pen(Marka.Bordo) { DashStyle = DashStyle.Dash };
             g.DrawLine(kesik, x, UstYukseklik + TasSatiri, x, Height);
@@ -199,7 +208,15 @@ internal sealed class ZamanCizelgesi : Control
             var y = UstYukseklik + TasSatiri / 2;
             using (var b = new SolidBrush(t.TamamlandiMi ? Marka.Yesil : Marka.Bordo))
                 g.FillPolygon(b, [new Point(x, y - 7), new Point(x + 7, y), new Point(x, y + 7), new Point(x - 7, y)]);
-            TextRenderer.DrawText(g, t.Ad, kalin, new Point(x + 10, y - 9), Marka.Bordo);
+            // Yakındaki taşların yazıları üst üste binmesin: sığmayan yazı kısaltılır ya da gizlenir (fare üstünde adı görünür)
+            var sonraki = ti + 1 < siradaki.Count ? GunX(siradaki[ti + 1].Tarih) + GunPx / 2 - 12 : int.MaxValue;
+            var yer = sonraki - (x + 10);
+            if (x + 10 > etiketSonu && yer > 30)
+            {
+                var w = Math.Min(TextRenderer.MeasureText(g, t.Ad, kalin).Width, yer);
+                TextRenderer.DrawText(g, t.Ad, kalin, new Rectangle(x + 10, y - 9, w, 18), Marka.Bordo, TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding | TextFormatFlags.VerticalCenter);
+                etiketSonu = x + 10 + w;
+            }
         }
 
         // Bugün çizgisi
@@ -248,6 +265,7 @@ internal sealed class ZamanCizelgesi : Control
         if (o.KapaliMi) return Marka.Yesil;
         if (o.GeciktiMi) return Marka.Bordo;
         var sira = _durumlar.ToList().FindIndex(d => d.Id == o.DurumId);
+        if (sira < 0) sira = _durumlar.ToList().FindIndex(d => string.Equals(d.Ad, o.DurumAdi, StringComparison.CurrentCultureIgnoreCase));
         return sira <= 0 ? Marka.SoluMetin : sira == 1 ? Mavi : Marka.Kiremit;
     }
 
@@ -318,7 +336,7 @@ internal sealed class ZamanCizelgesi : Control
         TextRenderer.DrawText(g, "Bugün", secici, _bugunAlani, Marka.Kiremit, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
 
         using var tasYazi = Marka.Yazi(9f);
-        TextRenderer.DrawText(g, _duzenler ? "◆  Kilometre taşları (eklemek için şeride çift tıkla)" : "◆  Kilometre taşları",
+        TextRenderer.DrawText(g, _duzenler && !CokluProje ? "◆  Kilometre taşları (eklemek için şeride çift tıkla)" : "◆  Kilometre taşları",
             tasYazi, new Rectangle(16, UstYukseklik, SolGenislik - 20, TasSatiri), Marka.Bordo, TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
 
         g.SetClip(new Rectangle(0, AlanY, SolGenislik - 1, AlanYukseklik));
@@ -334,8 +352,17 @@ internal sealed class ZamanCizelgesi : Control
             g.SmoothingMode = SmoothingMode.AntiAlias;
             using (var b = new SolidBrush(Renk(o))) g.FillEllipse(b, 16, y + SatirYuksekligi / 2 - 4, 8, 8);
             var sag = o.AtananAdi is null ? 12 : 44;
-            TextRenderer.DrawText(g, o.Baslik, baslik, new Rectangle(32, y, SolGenislik - 32 - sag, SatirYuksekligi),
-                o.KapaliMi ? Marka.SoluMetin : Marka.Metin, TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+            if (CokluProje)
+            {
+                // İki satır: görev adı ve altında projesi
+                TextRenderer.DrawText(g, o.Baslik, baslik, new Rectangle(32, y + 3, SolGenislik - 32 - sag, 18),
+                    o.KapaliMi ? Marka.SoluMetin : Marka.Metin, TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
+                TextRenderer.DrawText(g, o.ProjeAdi, yazi, new Rectangle(32, y + 21, SolGenislik - 32 - sag, 16),
+                    Marka.Kiremit, TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
+            }
+            else
+                TextRenderer.DrawText(g, o.Baslik, baslik, new Rectangle(32, y, SolGenislik - 32 - sag, SatirYuksekligi),
+                    o.KapaliMi ? Marka.SoluMetin : Marka.Metin, TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
             if (o.AtananAdi is { } ad)
                 Cizim.Avatar(g, new Rectangle(SolGenislik - 38, y + 8, 24, 24), ad);
         }
@@ -417,6 +444,13 @@ internal sealed class ZamanCizelgesi : Control
             : Cursors.Default;
         var satir = SatirBul(e.Y);
         if (satir != _uzerindeSatir) { _uzerindeSatir = satir; Invalidate(); }
+        var tas = TasBul(e.Location);
+        if (tas != _ipucuTas)
+        {
+            _ipucuTas = tas;
+            if (tas is null) _ipucu.Hide(this);
+            else _ipucu.Show($"{tas.Ad} · {tas.Tarih.ToString("d MMMM yyyy", Tr)}", this, e.X + 12, e.Y + 16, 4000);
+        }
     }
 
     private static DateTime Min(DateTime a, DateTime b) => a < b ? a : b;
@@ -457,7 +491,7 @@ internal sealed class ZamanCizelgesi : Control
     protected override void OnMouseDoubleClick(MouseEventArgs e)
     {
         base.OnMouseDoubleClick(e);
-        if (_duzenler && e.Y >= UstYukseklik && e.Y <= UstYukseklik + TasSatiri && e.X > AlanX && TasBul(e.Location) is null)
+        if (_duzenler && !CokluProje && e.Y >= UstYukseklik && e.Y <= UstYukseklik + TasSatiri && e.X > AlanX && TasBul(e.Location) is null)
             KilometretasiIstendi?.Invoke(XGun(e.X));
     }
 

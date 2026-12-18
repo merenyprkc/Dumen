@@ -119,7 +119,7 @@ public sealed class ProjeDetayModulu : XtraUserControl, IYenilenebilir
 
         _gorunum.Ekle("Pano", Gorunum.Pano);
         _gorunum.Ekle("Zaman çizelgesi", Gorunum.Zaman);
-        _gorunum.Visible = !Benim;
+        _gantt.CokluProje = Benim;
         _gorunum.Secildi += g =>
         {
             var zaman = (Gorunum)g == Gorunum.Zaman;
@@ -219,6 +219,11 @@ public sealed class ProjeDetayModulu : XtraUserControl, IYenilenebilir
             if (!_projeDurumlari.ContainsKey(projeId)) _projeDurumlari[projeId] = await _detay.DurumlariGetirAsync(projeId);
             if (!_projeUyeleri.ContainsKey(projeId)) _projeUyeleri[projeId] = await _projeler.UyeleriGetirAsync(projeId);
         }
+        // Zaman çizelgesinde görevlerimin projelerinin kilometre taşları, adının başında projesiyle
+        var taslar = new List<KilometretasiDto>();
+        foreach (var p in _kartlar.Select(k => (k.Gorev.ProjeId, k.Gorev.ProjeAdi)).Distinct())
+            taslar.AddRange((await _detay.KilometretaslariAsync(p.ProjeId)).Select(t => t with { Ad = $"{p.ProjeAdi}: {t.Ad}" }));
+        _taslar = taslar;
 
         var acik = _kartlar.Count(k => !k.Gorev.KapaliMi);
         var geciken = _kartlar.Count(k => k.Gorev.GeciktiMi);
@@ -298,7 +303,7 @@ public sealed class ProjeDetayModulu : XtraUserControl, IYenilenebilir
         _cipFiltre.Secili = filtreSayisi > 0;
         var filtreVar = filtreSayisi > 0 || _cipBenim.Secili || aranan.Length > 0;
 
-        if (!Benim) _gantt.Ayarla(gorunen.Select(k => k.Gorev), _taslar, _durumlar, Duzenler);
+        _gantt.Ayarla(gorunen.Select(k => k.Gorev), _taslar, _durumlar, Duzenler);
         foreach (var sutun in _sutunlar)
         {
             var hepsi = _kartlar.Count(k => SutunId(k.Gorev) == sutun.Durum.Id);
@@ -353,6 +358,7 @@ public sealed class ProjeDetayModulu : XtraUserControl, IYenilenebilir
         };
         _gantt.KilometretasiSagTiklandi += (t, konum) =>
         {
+            if (Benim) return; // Görevlerim'de kilometre taşları yalnızca gösterilir
             var menu = new ContextMenuStrip { Font = Marka.Yazi(10f) };
             menu.Items.Add(new ToolStripLabel($"{t.Ad} · {t.Tarih.ToString("d MMMM", Tr)}") { ForeColor = Marka.SoluMetin });
             menu.Items.Add(new ToolStripSeparator());

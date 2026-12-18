@@ -14,38 +14,18 @@ namespace Dumen.Tests;
 
 public class ProjeUyeTestleri
 {
-    private sealed class TestFabrikasi(DbContextOptions<DumenDbContext> o) : IDbContextFactory<DumenDbContext>
+    private static async Task<(IProjeServisi Servis, IDbContextFactory<DumenDbContext> Fabrika)> HazirlaAsync()
     {
-        public DumenDbContext CreateDbContext() => new(o);
-    }
-
-    private static readonly IPasswordHasher<Kullanici> Hasher = new PasswordHasher<Kullanici>();
-
-    private static async Task<(IProjeServisi Servis, TestFabrikasi Fabrika)> HazirlaAsync()
-    {
-        var oturum = new MasaustuOturum();
-        var options = new DbContextOptionsBuilder<DumenDbContext>()
-            .UseInMemoryDatabase(Guid.NewGuid().ToString())
-            .AddInterceptors(new DenetimInterceptor(oturum))
-            .Options;
-        var fabrika = new TestFabrikasi(options);
-        await new VeritabaniHazirlayici(fabrika, Hasher, NullLogger<VeritabaniHazirlayici>.Instance).HazirlaAsync();
-        (await new KimlikServisi(fabrika, Hasher, oturum).GirisYapAsync("admin", "Dumen123!")).Basarili.ShouldBeTrue();
-
-        await using (var db = fabrika.CreateDbContext())
-        {
-            db.Kullanicilar.AddRange(
-                new Kullanici { AdSoyad = "Ayşe Yılmaz", KullaniciAdi = "ayse", Eposta = "ayse@x.com", SifreHash = "x" },
-                new Kullanici { AdSoyad = "Ali Demir", KullaniciAdi = "ali", Eposta = "ali@x.com", SifreHash = "x" });
-            await db.SaveChangesAsync();
-        }
-        return (new ProjeServisi(fabrika, oturum), fabrika);
+        var t = await TestOrtami.HazirlaAsync();
+        await t.KisiEkleAsync("ayse", "Ayşe Yılmaz");
+        await t.KisiEkleAsync("ali", "Ali Demir");
+        return (t.Projeler, t.Db);
     }
 
     private static async Task<(int Admin, int Ayse, int Ali)> KullaniciIdleriAsync(IProjeServisi s)
     {
         var k = (await s.SecenekleriGetirAsync()).Kullanicilar;
-        return (k.First(x => x.Ad == "Sistem Yöneticisi").Id, k.First(x => x.Ad == "Ayşe Yılmaz").Id, k.First(x => x.Ad == "Ali Demir").Id);
+        return (k.First(x => x.Ad == "Eren Test").Id, k.First(x => x.Ad == "Ayşe Yılmaz").Id, k.First(x => x.Ad == "Ali Demir").Id);
     }
 
     [Fact]

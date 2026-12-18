@@ -34,14 +34,16 @@ public sealed class GorevServisi(IDbContextFactory<DumenDbContext> fabrika, IOtu
 
     public async Task<int> KaydetAsync(GorevKaydetDto dto, CancellationToken ct = default)
     {
-        oturum.YetkiGerekli(Yetkiler.GorevDuzenle);
+        oturum.GorevYetkisiGerekli(Yetkiler.GorevDuzenle, dto.AtananId);
         if (string.IsNullOrWhiteSpace(dto.Baslik)) throw new ArgumentException("Görev başlığı boş olamaz.");
         if (dto.BaslangicTarihi > dto.BitisTarihi) throw new ArgumentException("Bitiş tarihi başlangıçtan önce olamaz.");
 
         await using var db = await fabrika.CreateDbContextAsync(ct);
         Gorev gorev;
+        if (dto.AtananId is { } atanan) await EkipUyesiGerekliAsync(db, atanan, ct);
         if (dto.Id == 0)
         {
+            if (!await db.Projeler.AnyAsync(p => p.Id == dto.ProjeId, ct)) throw new InvalidOperationException("Proje bulunamadı.");
             gorev = new Gorev { ProjeId = dto.ProjeId };
             // Durum verilmezse projenin ilk durumu (Yapılacak)
             dto.DurumId ??= await db.IsAkisiDurumlari.Where(d => d.ProjeId == dto.ProjeId)
@@ -51,6 +53,7 @@ public sealed class GorevServisi(IDbContextFactory<DumenDbContext> fabrika, IOtu
         else
         {
             gorev = await db.Gorevler.SingleAsync(g => g.Id == dto.Id, ct);
+            oturum.GorevYetkisiGerekli(Yetkiler.GorevDuzenle, gorev.AtananId);
         }
 
         gorev.UstGorevId = dto.UstGorevId;
@@ -73,13 +76,16 @@ public sealed class GorevServisi(IDbContextFactory<DumenDbContext> fabrika, IOtu
         await using var db = await fabrika.CreateDbContextAsync(ct);
         var gorev = await db.Gorevler.SingleAsync(g => g.Id == id, ct);
 
-        // Ekip üyesi yalnızca kendi oluşturduğu görevi silebilir
-        if (!oturum.YetkisiVarMi(Yetkiler.GorevSil) && gorev.OlusturanId != oturum.KullaniciId)
-            throw new YetkiYokException(Yetkiler.GorevSil);
+        // Silme yetkisi olmayan yalnızca kendi oluşturduğu görevi silebilir
+        if (gorev.OlusturanId != oturum.KullaniciId || !oturum.YetkisiVarMi(Yetkiler.GorevDuzenle))
+            oturum.GorevYetkisiGerekli(Yetkiler.GorevSil, gorev.AtananId);
 
         db.Gorevler.Remove(gorev); // DenetimInterceptor yumuşak silmeye çevirir
         await db.SaveChangesAsync(ct);
     }
+
+    private Task EkipUyesiGerekliAsync(DumenDbContext db, int kullaniciId, CancellationToken ct) =>
+        Sorgular.EkipUyesiGerekliAsync(db, oturum, kullaniciId, ct);
 
     private static IQueryable<GorevOzetDto> Ozetle(IQueryable<Gorev> sorgu) =>
         Sorgular.GorevOzeti(sorgu.OrderBy(g => g.Sira).ThenBy(g => g.Id));

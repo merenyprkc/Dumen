@@ -3,6 +3,7 @@ using DevExpress.AIIntegration;
 using DevExpress.LookAndFeel;
 using DevExpress.XtraEditors;
 using Dumen.AI;
+using Dumen.Application.Oturum;
 using Dumen.Application.Servisler;
 using Dumen.Infrastructure;
 using Dumen.WinForms.Formlar;
@@ -48,14 +49,36 @@ internal static class Program
 
             if (!VeritabaniniHazirla(host.Services)) return;
 
-            using var giris = ActivatorUtilities.CreateInstance<GirisFormu>(host.Services);
-            if (giris.ShowDialog() != DialogResult.OK) return;
+            // Giriş → (ekibi yoksa) Ekip kur / Koda katıl. "Çıkış yap" giriş ekranına döner.
+            while (true)
+            {
+                using (var giris = ActivatorUtilities.CreateInstance<GirisFormu>(host.Services))
+                    if (giris.ShowDialog() != DialogResult.OK) return;
+                if (host.Services.GetRequiredService<IOturum>().EkipId is not null) break;
+                using var ekip = ActivatorUtilities.CreateInstance<EkipBaslangicFormu>(host.Services, true);
+                var sonuc = ekip.ShowDialog();
+                if (sonuc == DialogResult.OK) break;
+                host.Services.GetRequiredService<MasaustuOturum>().Kapat();
+                if (sonuc != DialogResult.Abort) return;
+            }
 
             var kayitliTema = Task.Run(() => host.Services.GetRequiredService<IAyarServisi>().TemaGetirAsync())
                 .GetAwaiter().GetResult();
             Temalar.Uygula(kayitliTema ?? ayar["Arayuz:Tema"]);
 
-            WinApp.Run(ActivatorUtilities.CreateInstance<AnaForm>(host.Services));
+            // Ekip değiştirilince ana pencere yeni ekiple yeniden açılır
+            bool yeniden;
+            do
+            {
+                var ana = ActivatorUtilities.CreateInstance<AnaForm>(host.Services);
+                WinApp.Run(ana);
+                yeniden = ana.YenidenAc;
+                ana.Dispose();
+            } while (yeniden);
+        }
+        catch (BaglantiYokException ex)
+        {
+            XtraMessageBox.Show(ex.Message, "Dümen", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
         catch (Exception ex)
         {
@@ -76,8 +99,9 @@ internal static class Program
             .AddJsonFile("appsettings.Local.json", optional: true);
         builder.Services.AddSerilog();
 
-        var baglanti = builder.Configuration.GetConnectionString("Dumen")
-            ?? throw new InvalidOperationException("appsettings.json içinde 'Dumen' bağlantı dizesi yok.");
+        var baglanti = builder.Configuration.GetConnectionString("Dumen");
+        if (string.IsNullOrWhiteSpace(baglanti))
+            throw new BaglantiYokException();
         builder.Services.AddDumenAltyapi(baglanti);
         builder.Services.Configure<AiAyarlari>(builder.Configuration.GetSection(AiAyarlari.Bolum));
         builder.Services.AddDumenAI();
@@ -96,12 +120,19 @@ internal static class Program
         {
             Log.Error(ex, "Veritabanı hazırlanamadı");
             XtraMessageBox.Show(
-                "Veritabanına bağlanılamadı. SQL Server Express'in kurulu ve çalışır olduğundan, " +
-                "appsettings.json içindeki bağlantı dizesinin doğru olduğundan emin olun.\n\n" + ex.GetBaseException().Message,
+                "Veritabanına bağlanılamadı. İnternet bağlantını ve appsettings.Local.json içindeki bağlantı adresini kontrol et. " +
+                "Supabase projesi bir haftadır kullanılmadıysa duraklatılmış olabilir, Supabase panelinden yeniden başlatman yeterli.\n\n" +
+                ex.GetBaseException().Message,
                 "Dümen", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return false;
         }
     }
+
+    private sealed class BaglantiYokException() : Exception(
+        "Veritabanı bağlantı adresi bulunamadı.\n\n" +
+        "src\\Dumen.WinForms klasöründe appsettings.Local.json dosyası oluşturup içine Supabase bağlantı adresini yazın:\n" +
+        "{ \"ConnectionStrings\": { \"Dumen\": \"Host=...;Password=...\" } }\n\n" +
+        "Adresi ekip yöneticinizden alabilirsiniz.");
 
     public static void HataGoster(Exception ex)
     {

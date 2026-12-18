@@ -12,36 +12,23 @@ namespace Dumen.Tests;
 
 public class PanelTestleri
 {
-    private sealed class TestFabrikasi(DbContextOptions<DumenDbContext> o) : IDbContextFactory<DumenDbContext>
+    /// <summary>Ben (Yönetici) + Ali, Ayşe, Veli (Üye) ve örnek veri.</summary>
+    private static async Task<TestOrtami> OrnekliAsync()
     {
-        public DumenDbContext CreateDbContext() => new(o);
+        var t = await TestOrtami.HazirlaAsync();
+        await t.KisiEkleAsync("ali", "Ali Demir");
+        await t.KisiEkleAsync("ayse", "Ayşe Yılmaz");
+        await t.KisiEkleAsync("veli", "Veli Kaya");
+        (await t.OrnekVeri.EkleAsync()).ShouldBeTrue();
+        return t;
     }
-
-    private static readonly IPasswordHasher<Kullanici> Hasher = new PasswordHasher<Kullanici>();
-
-    private static async Task<(TestFabrikasi Fabrika, MasaustuOturum Oturum)> HazirlaAsync()
-    {
-        var oturum = new MasaustuOturum();
-        var options = new DbContextOptionsBuilder<DumenDbContext>()
-            .UseInMemoryDatabase(Guid.NewGuid().ToString())
-            .AddInterceptors(new DenetimInterceptor(oturum))
-            .Options;
-        var fabrika = new TestFabrikasi(options);
-        await new VeritabaniHazirlayici(fabrika, Hasher, NullLogger<VeritabaniHazirlayici>.Instance).HazirlaAsync();
-        return (fabrika, oturum);
-    }
-
-    private static Task<GirisSonucu> GirisYap(TestFabrikasi f, MasaustuOturum o, string kullanici, string sifre = "Dumen123!") =>
-        new KimlikServisi(f, Hasher, o).GirisYapAsync(kullanici, sifre);
 
     [Fact]
-    public async Task Yonetici_tum_proje_ve_ekipleri_gorur()
+    public async Task Yonetici_tum_proje_ve_alt_ekipleri_gorur()
     {
-        var (f, o) = await HazirlaAsync();
-        await GirisYap(f, o, "admin");
-        (await new OrnekVeriServisi(f, Hasher, o).EkleAsync()).ShouldBeTrue();
+        var t = await OrnekliAsync();
 
-        var panel = await new PanelServisi(f, o).GetirAsync();
+        var panel = await t.Panel.GetirAsync();
 
         panel.TumunuGorebilir.ShouldBeTrue();
         panel.Projeler.Count.ShouldBe(3);
@@ -50,30 +37,28 @@ public class PanelTestleri
     }
 
     [Fact]
-    public async Task Ekip_uyesi_yalnizca_kendi_proje_ve_ekiplerini_gorur()
+    public async Task Uye_yalnizca_kendi_proje_alt_ekip_ve_gorevlerini_gorur()
     {
-        var (f, o) = await HazirlaAsync();
-        await GirisYap(f, o, "admin");
-        await new OrnekVeriServisi(f, Hasher, o).EkleAsync();
-        o.Kapat();
-        (await GirisYap(f, o, "ali")).Basarili.ShouldBeTrue();
+        var t = await OrnekliAsync();
+        var ekip = await t.Ekip.GetirAsync();
+        var ali = ekip.Uyeler.Single(u => u.AdSoyad == "Ali Demir");
+        await t.Ekip.UyeyiGuncelleAsync(ali.UyelikId, ali.RolId, ekip.AltEkipler.Single(a => a.Ad == "Yazılım").Id);
+        await t.GirisAsync("ali");
 
-        var panel = await new PanelServisi(f, o).GetirAsync();
+        var panel = await t.Panel.GetirAsync();
 
         panel.TumunuGorebilir.ShouldBeFalse();
         panel.Projeler.Select(p => p.Kod).OrderBy(k => k).ShouldBe(["ORN-DMN", "ORN-MOB"]);
-        panel.Ekipler.Select(e => e.Ad).ShouldBe(["Yazılım ekibi"]);
-        panel.Gorevler.ShouldAllBe(g => g.AtananId == o.KullaniciId);
+        panel.Ekipler.Select(e => e.Ad).ShouldBe(["Yazılım"]);
+        panel.Gorevler.ShouldAllBe(g => g.AtananId == t.Oturum.KullaniciId);
     }
 
     [Fact]
     public async Task Kartlar_acik_geciken_ve_biten_gorevleri_dogru_sayar()
     {
-        var (f, o) = await HazirlaAsync();
-        await GirisYap(f, o, "admin");
-        await new OrnekVeriServisi(f, Hasher, o).EkleAsync();
+        var t = await OrnekliAsync();
 
-        var panel = await new PanelServisi(f, o).GetirAsync();
+        var panel = await t.Panel.GetirAsync();
 
         panel.Kartlar.AcikGorev.ShouldBe(6);
         panel.Kartlar.GecikenGorev.ShouldBe(2);
@@ -86,11 +71,9 @@ public class PanelTestleri
     [Fact]
     public async Task Panel_yaklasan_tarih_ve_son_etkinlik_icerir()
     {
-        var (f, o) = await HazirlaAsync();
-        await GirisYap(f, o, "admin");
-        await new OrnekVeriServisi(f, Hasher, o).EkleAsync();
+        var t = await OrnekliAsync();
 
-        var panel = await new PanelServisi(f, o).GetirAsync();
+        var panel = await t.Panel.GetirAsync();
 
         panel.YaklasanTarihler.ShouldContain(t => t.Tur == YaklasanTarihTuru.Kilometretasi);
         panel.YaklasanTarihler.Select(t => t.Tarih).ShouldBe(panel.YaklasanTarihler.Select(t => t.Tarih).Order());
@@ -101,24 +84,21 @@ public class PanelTestleri
     [Fact]
     public async Task Ornek_veri_ikinci_kez_eklenmez_ve_yetkisiz_kullanici_ekleyemez()
     {
-        var (f, o) = await HazirlaAsync();
-        await GirisYap(f, o, "admin");
-        var servis = new OrnekVeriServisi(f, Hasher, o);
-        (await servis.EkleAsync()).ShouldBeTrue();
-        (await servis.EkleAsync()).ShouldBeFalse();
+        var t = await TestOrtami.HazirlaAsync();
+        await t.KisiEkleAsync("ayse", "Ayşe Yılmaz");
+        (await t.OrnekVeri.EkleAsync()).ShouldBeTrue();
+        (await t.OrnekVeri.EkleAsync()).ShouldBeFalse();
 
-        o.Kapat();
-        await GirisYap(f, o, "ayse");
-        await Should.ThrowAsync<YetkiYokException>(() => servis.EkleAsync());
+        await t.GirisAsync("ayse");
+        await Should.ThrowAsync<YetkiYokException>(() => t.OrnekVeri.EkleAsync());
     }
 
     [Fact]
     public async Task Bos_veritabaninda_panel_bos_doner()
     {
-        var (f, o) = await HazirlaAsync();
-        await GirisYap(f, o, "admin");
+        var t = await TestOrtami.HazirlaAsync();
 
-        var panel = await new PanelServisi(f, o).GetirAsync();
+        var panel = await t.Panel.GetirAsync();
 
         panel.BosMu.ShouldBeTrue();
         panel.KisaOzet().ShouldContain("açık görev yok");

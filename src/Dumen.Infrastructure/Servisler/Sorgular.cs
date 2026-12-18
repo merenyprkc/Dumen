@@ -1,5 +1,9 @@
 using Dumen.Application.Dto;
+using Dumen.Application.Oturum;
+using Dumen.Domain;
 using Dumen.Domain.Varliklar;
+using Dumen.Infrastructure.Veri;
+using Microsoft.EntityFrameworkCore;
 
 namespace Dumen.Infrastructure.Servisler;
 
@@ -41,4 +45,12 @@ internal static class Sorgular
             g.DurumId, g.Durum != null ? g.Durum.Ad : null, g.Durum != null && g.Durum.KapanisDurumuMu,
             g.Oncelik, g.AtananId, g.Atanan != null ? g.Atanan.AdSoyad : null,
             g.BaslangicTarihi, g.BitisTarihi, g.TahminiSaat, g.IlerlemeYuzde));
+
+    /// <summary>Görev yalnızca ekibin aktif üyelerine atanabilir.</summary>
+    public static async Task EkipUyesiGerekliAsync(DumenDbContext db, IOturum oturum, int kullaniciId, CancellationToken ct)
+    {
+        var ekipId = oturum.EkipGerekli();
+        if (!await db.EkipUyelikleri.AnyAsync(u => u.EkipId == ekipId && u.KullaniciId == kullaniciId && u.Durum == UyelikDurumu.Aktif, ct))
+            throw new ArgumentException("Görev yalnızca ekibin üyelerine atanabilir.");
+    }
 }

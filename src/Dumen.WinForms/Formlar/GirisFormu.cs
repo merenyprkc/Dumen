@@ -8,8 +8,8 @@ using Dumen.WinForms.Arayuz;
 namespace Dumen.WinForms.Formlar;
 
 /// <summary>
-/// Giriş ekranı: krem zemin, ortada logo ve sade bir form. E-posta ya da kullanıcı adıyla girilir;
-/// "Okul hesabınla devam et" Windows (okul/kurum) hesabıyla giriş yapar. Arayüz kodla kurulur.
+/// Giriş ekranı: krem zemin, ortada logo ve sade bir form. E-posta ya da kullanıcı adıyla girilir.
+/// Hesabı olmayan "Kaydol" ile aynı pencerede kayıt formuna geçer. Arayüz kodla kurulur.
 /// </summary>
 public sealed class GirisFormu : XtraForm
 {
@@ -17,24 +17,30 @@ public sealed class GirisFormu : XtraForm
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Dumen", "son-giris.txt");
 
     private readonly IKimlikServisi _kimlik;
-    private readonly KartPanel _kart = new() { Size = new Size(420, 560) };
+    private readonly KartPanel _kart = new() { Size = new Size(420, 530) };
+    private readonly KartPanel _kayit = new() { Size = new Size(420, 660), Visible = false };
     private readonly TextEdit _txtKullanici = new();
     private readonly ButtonEdit _txtSifre = new();
     private readonly CheckEdit _chkHatirla = new();
     private readonly SimpleButton _btnGiris = Dugme.Birincil("Giriş yap", 348, 46);
-    private readonly SimpleButton _btnOkul = Dugme.Ikincil("Okul hesabınla devam et", 348, 44);
     private readonly LabelControl _lblHata = Yazi.Olustur("", Marka.Yazi(9.5f), Marka.Bordo);
+
+    private readonly TextEdit _kAd = new(), _kEposta = new(), _kKullanici = new();
+    private readonly TextEdit _kSifre = new(), _kSifre2 = new();
+    private readonly SimpleButton _btnKaydol = Dugme.Birincil("Hesap oluştur", 348, 46);
+    private readonly LabelControl _kHata = Yazi.Olustur("", Marka.Yazi(9.5f), Marka.Bordo);
     private readonly LabelControl _lblAlt = Yazi.Olustur("Dümen · Küçük ekipler ve öğrenci grupları için", Marka.Yazi(9f), Marka.SoluMetin);
 
     public GirisFormu(IKimlikServisi kimlik)
     {
         _kimlik = kimlik;
         Text = "Dümen - Giriş";
-        ClientSize = new Size(640, 720);
-        MinimumSize = new Size(520, 700);
+        ClientSize = new Size(640, 760);
+        MinimumSize = new Size(520, 740);
         StartPosition = FormStartPosition.CenterScreen;
         BackColor = Marka.Zemin;
         Kur();
+        KayitKur();
     }
 
     private void Kur()
@@ -57,7 +63,7 @@ public sealed class GirisFormu : XtraForm
 
         var lblSifre = Etiket("Şifre", x, y);
         var unuttum = Dugme.Baglanti("Şifremi unuttum", Marka.Yesil, () =>
-            XtraMessageBox.Show(this, "Şifreni sistem yöneticin sıfırlayabilir. Giriş yaptıktan sonra avatarına tıklayıp \"Şifremi değiştir\" ile yenisini belirleyebilirsin.",
+            XtraMessageBox.Show(this, "Şifre sıfırlama henüz yok. Şifreni hatırlıyorsan giriş yaptıktan sonra avatarına tıklayıp \"Şifremi değiştir\" ile yenisini belirleyebilirsin.",
                 "Şifremi unuttum", MessageBoxButtons.OK, MessageBoxIcon.Information));
         unuttum.Appearance.Font = new Font("Segoe UI Semibold", 9f, FontStyle.Underline);
         unuttum.Location = new Point(x + w - TextRenderer.MeasureText("Şifremi unuttum", unuttum.Appearance.Font).Width, y);
@@ -83,12 +89,9 @@ public sealed class GirisFormu : XtraForm
         y += 62;
 
         var ayrac = new Ayrac { Location = new Point(x, y), Size = new Size(w, 20) };
-        y += 32;
-
-        _btnOkul.Location = new Point(x, y);
-        _btnOkul.Click += async (_, _) => await GirisYap(() => _kimlik.WindowsIleGirisYapAsync($@"{Environment.UserDomainName}\{Environment.UserName}"));
-        new ToolTip().SetToolTip(_btnOkul, "Bu bilgisayarda açık olan okul ya da kurum (Windows) hesabınla giriş yapar.");
-        y += 58;
+        y += 30;
+        var kaydol = AltBaglanti("Bir hesabın yok mu?", "Kaydol", y, () => KayitGoster(true));
+        y += 40;
 
         _lblHata.AutoSizeMode = LabelAutoSizeMode.Vertical;
         _lblHata.Width = w;
@@ -96,23 +99,134 @@ public sealed class GirisFormu : XtraForm
         _lblHata.Appearance.TextOptions.HAlignment = DevExpress.Utils.HorzAlignment.Center;
         _lblHata.Appearance.Options.UseTextOptions = true;
 
-        _kart.Controls.AddRange([logo, baslik, alt, lblKullanici, _txtKullanici, lblSifre, unuttum, _txtSifre, _chkHatirla, _btnGiris, ayrac, _btnOkul, _lblHata]);
-        Controls.AddRange([_kart, _lblAlt]);
+        _kart.Controls.AddRange([logo, baslik, alt, lblKullanici, _txtKullanici, lblSifre, unuttum, _txtSifre, _chkHatirla, _btnGiris, ayrac, _lblHata]);
+        _kart.Controls.AddRange(kaydol);
+        Controls.AddRange([_kart, _kayit, _lblAlt]);
         AcceptButton = _btnGiris;
         Resize += (_, _) => Yerlestir();
         Yerlestir();
     }
 
-    private void Yerlestir()
+    private void KayitKur()
     {
-        _kart.Location = new Point((ClientSize.Width - _kart.Width) / 2, Math.Max(16, (ClientSize.Height - _kart.Height - 40) / 2));
-        _lblAlt.Location = new Point((ClientSize.Width - _lblAlt.Width) / 2, _kart.Bottom + 16);
+        const int x = 36, w = 348;
+        var y = 32;
+        var baslik = Ortala(Yazi.Olustur("Hesap oluştur", Marka.Kalin(18f), Marka.Bordo), y, _kayit);
+        y += 42;
+        var alt = Ortala(Yazi.Olustur("Sonra ekibini kurabilir ya da bir ekibe katılabilirsin.", Marka.Yazi(10f), Marka.SoluMetin), y, _kayit);
+        y += 40;
+
+        var alanlar = new List<Control> { baslik, alt };
+        void Alan(string etiket, TextEdit kutu, string ipucu, bool sifre = false)
+        {
+            alanlar.Add(Etiket(etiket, x, y));
+            y += 22;
+            Kutu(kutu, x, y, w, ipucu);
+            kutu.Properties.UseSystemPasswordChar = sifre;
+            alanlar.Add(kutu);
+            y += 54;
+        }
+        Alan("Ad soyad", _kAd, "Ör. Ayşe Yılmaz");
+        Alan("E-posta", _kEposta, "ornek@okul.edu.tr");
+        Alan("Kullanıcı adı", _kKullanici, "Ör. ayse.yilmaz");
+        Alan("Şifre", _kSifre, "En az 8 karakter", true);
+        Alan("Şifre (tekrar)", _kSifre2, "Şifreni tekrar yaz", true);
+
+        _btnKaydol.Location = new Point(x, y + 4);
+        _btnKaydol.Click += async (_, _) => await KaydolAsync();
+        alanlar.Add(_btnKaydol);
+        y += 64;
+        alanlar.AddRange(AltBaglanti("Zaten hesabın var mı?", "Giriş yap", y, () => KayitGoster(false), _kayit));
+        y += 34;
+
+        _kHata.AutoSizeMode = LabelAutoSizeMode.Vertical;
+        _kHata.Width = w;
+        _kHata.Location = new Point(x, y);
+        _kHata.Appearance.TextOptions.HAlignment = DevExpress.Utils.HorzAlignment.Center;
+        _kHata.Appearance.Options.UseTextOptions = true;
+        alanlar.Add(_kHata);
+        _kayit.Controls.AddRange([.. alanlar]);
+
+        // E-postadan kullanıcı adı önerisi
+        _kEposta.EditValueChanged += (_, _) =>
+        {
+            if (_kKullanici.Tag is null && _kEposta.Text.Contains('@'))
+                _kKullanici.Text = new string(_kEposta.Text[.._kEposta.Text.IndexOf('@')].ToLowerInvariant()
+                    .Where(c => c is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '.' or '_').ToArray());
+        };
+        _kKullanici.KeyPress += (_, _) => _kKullanici.Tag = true; // elle yazınca öneri durur
     }
 
-    private LabelControl Ortala(LabelControl l, int y)
+    private void KayitGoster(bool kayit)
+    {
+        _kart.Visible = !kayit;
+        _kayit.Visible = kayit;
+        AcceptButton = kayit ? _btnKaydol : _btnGiris;
+        _lblHata.Text = _kHata.Text = "";
+        Yerlestir();
+        (kayit ? _kAd : (Control)_txtKullanici).Focus();
+    }
+
+    private async Task KaydolAsync()
+    {
+        _kHata.Text = "";
+        if (_kSifre.Text != _kSifre2.Text)
+        {
+            _kHata.Text = "Şifreler aynı değil.";
+            _kSifre2.Focus();
+            return;
+        }
+        UseWaitCursor = true;
+        _btnKaydol.Enabled = false;
+        try
+        {
+            var sonuc = await _kimlik.KaydolAsync(new KayitDto(_kAd.Text, _kEposta.Text, _kKullanici.Text, _kSifre.Text));
+            if (sonuc.Basarili)
+            {
+                Hatirla(_kEposta.Text.Trim());
+                DialogResult = DialogResult.OK;
+                Close();
+                return;
+            }
+            _kHata.Text = sonuc.Hata;
+        }
+        catch (Exception ex)
+        {
+            _kHata.Text = ex.GetBaseException().Message;
+        }
+        finally
+        {
+            UseWaitCursor = false;
+            _btnKaydol.Enabled = true;
+        }
+    }
+
+    /// <summary>"Bir hesabın yok mu? Kaydol" gibi ortalanmış soru + bağlantı.</summary>
+    private Control[] AltBaglanti(string soru, string baglanti, int y, Action tikla, KartPanel? kart = null)
+    {
+        kart ??= _kart;
+        var l1 = Yazi.Olustur(soru, Marka.Yazi(10f), Marka.SoluMetin);
+        var l2 = Dugme.Baglanti(baglanti, Marka.Yesil, tikla);
+        l2.Appearance.Font = new Font("Segoe UI Semibold", 10f, FontStyle.Underline);
+        var w1 = TextRenderer.MeasureText(soru, l1.Appearance.Font).Width;
+        var w2 = TextRenderer.MeasureText(baglanti, l2.Appearance.Font).Width;
+        var bas = (kart.Width - w1 - w2 - 4) / 2;
+        l1.Location = new Point(bas, y);
+        l2.Location = new Point(bas + w1 + 4, y);
+        return [l1, l2];
+    }
+
+    private void Yerlestir()
+    {
+        var kart = _kayit.Visible ? _kayit : _kart;
+        kart.Location = new Point((ClientSize.Width - kart.Width) / 2, Math.Max(16, (ClientSize.Height - kart.Height - 40) / 2));
+        _lblAlt.Location = new Point((ClientSize.Width - _lblAlt.Width) / 2, kart.Bottom + 16);
+    }
+
+    private LabelControl Ortala(LabelControl l, int y, KartPanel? kart = null)
     {
         var w = TextRenderer.MeasureText(l.Text, l.Appearance.Font).Width;
-        l.Location = new Point((_kart.Width - w) / 2, y);
+        l.Location = new Point(((kart ?? _kart).Width - w) / 2, y);
         return l;
     }
 
@@ -181,7 +295,7 @@ public sealed class GirisFormu : XtraForm
     private async Task<bool> GirisYap(Func<Task<GirisSonucu>> islem)
     {
         UseWaitCursor = true;
-        _btnGiris.Enabled = _btnOkul.Enabled = false;
+        _btnGiris.Enabled = false;
         try
         {
             var sonuc = await islem();
@@ -202,7 +316,7 @@ public sealed class GirisFormu : XtraForm
         finally
         {
             UseWaitCursor = false;
-            _btnGiris.Enabled = _btnOkul.Enabled = true;
+            _btnGiris.Enabled = true;
         }
         return false;
     }
@@ -224,7 +338,7 @@ public sealed class GirisFormu : XtraForm
         }
     }
 
-    /// <summary>Ortasında "ya da" yazan ince çizgi.</summary>
+    /// <summary>İnce ayırıcı çizgi.</summary>
     private sealed class Ayrac : Control
     {
         public Ayrac()
@@ -235,13 +349,8 @@ public sealed class GirisFormu : XtraForm
 
         protected override void OnPaint(PaintEventArgs e)
         {
-            using var f = Marka.Yazi(9f);
-            var w = TextRenderer.MeasureText("ya da", f).Width;
-            var orta = Height / 2;
             using var kalem = new Pen(Marka.Kenar);
-            e.Graphics.DrawLine(kalem, 0, orta, (Width - w) / 2 - 8, orta);
-            e.Graphics.DrawLine(kalem, (Width + w) / 2 + 8, orta, Width, orta);
-            TextRenderer.DrawText(e.Graphics, "ya da", f, ClientRectangle, Marka.SoluMetin, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+            e.Graphics.DrawLine(kalem, 0, Height / 2, Width, Height / 2);
         }
     }
 }

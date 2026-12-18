@@ -5,10 +5,47 @@ namespace Dumen.Application.Servisler;
 
 public interface IKimlikServisi
 {
-    /// <summary>Başarılıysa oturumu başlatır. Hatalı girişlerde hesap kilitlenir.</summary>
+    /// <summary>
+    /// Başarılıysa oturumu başlatır ve kullanıcının son çalıştığı ekibe girer (ekibi yoksa oturumun EkipId'si boş kalır).
+    /// Hatalı girişlerde hesap kilitlenir.
+    /// </summary>
     Task<GirisSonucu> GirisYapAsync(string kullaniciAdi, string sifre, CancellationToken ct = default);
-    Task<GirisSonucu> WindowsIleGirisYapAsync(string windowsHesabi, CancellationToken ct = default);
+    /// <summary>Yeni hesap açar ve oturumu başlatır.</summary>
+    Task<GirisSonucu> KaydolAsync(KayitDto dto, CancellationToken ct = default);
     Task SifreDegistirAsync(string eskiSifre, string yeniSifre, CancellationToken ct = default);
+}
+
+/// <summary>Ekip kurma, koda katılma, onay, üyeler, alt ekipler ve roller.</summary>
+public interface IEkipServisi
+{
+    /// <summary>Ekibi kurar, kuranı yönetici rolüyle ekler ve oturumu bu ekibe geçirir. roller boşsa varsayılan roller kullanılır.</summary>
+    Task<int> KurAsync(string ad, IReadOnlyList<RolTaslakDto>? roller = null, CancellationToken ct = default);
+    /// <summary>Davet koduyla katılma isteği gönderir; onaylanana kadar ekip açılmaz. Ekibin adını döner.</summary>
+    Task<string> KatilAsync(string davetKodu, CancellationToken ct = default);
+    Task<BekleyenIstekDto?> BekleyenIstegimAsync(CancellationToken ct = default);
+    Task IstegiGeriCekAsync(int uyelikId, CancellationToken ct = default);
+    Task<IReadOnlyList<EkipSecenekDto>> EkiplerimAsync(CancellationToken ct = default);
+    /// <summary>Oturumu verilen ekibe geçirir (yetkiler ve kapsam yeniden yüklenir).</summary>
+    Task EkibeGecAsync(int ekipId, CancellationToken ct = default);
+    /// <summary>Oturumdaki ekibin yetkilerini veritabanından yeniden okur (ör. kendi rolü değişince).</summary>
+    Task OturumuYenileAsync(CancellationToken ct = default);
+
+    Task<EkipDetayDto> GetirAsync(CancellationToken ct = default);
+    /// <summary>Ekibin aktif üyeleri: görev atama listeleri için.</summary>
+    Task<IReadOnlyList<SecenekDto>> UyeSecenekleriAsync(CancellationToken ct = default);
+    Task<int> BekleyenIstekSayisiAsync(CancellationToken ct = default);
+    Task IstegiYanitlaAsync(int uyelikId, bool onay, int? rolId = null, int? altEkipId = null, CancellationToken ct = default);
+    Task UyeyiGuncelleAsync(int uyelikId, int? rolId, int? altEkipId, CancellationToken ct = default);
+    Task UyeyiCikarAsync(int uyelikId, CancellationToken ct = default);
+
+    Task<int> AltEkipKaydetAsync(int id, string ad, CancellationToken ct = default);
+    Task AltEkipSilAsync(int id, CancellationToken ct = default);
+
+    Task<int> RolKaydetAsync(RolTaslakDto rol, CancellationToken ct = default);
+    Task RolSilAsync(int id, CancellationToken ct = default);
+
+    Task<string> DavetKodunuYenileAsync(CancellationToken ct = default);
+    Task AdDegistirAsync(string ad, CancellationToken ct = default);
 }
 
 public interface IProjeServisi
@@ -78,12 +115,12 @@ public interface IPanelServisi
 
 public interface IOrnekVeriServisi
 {
-    /// <summary>Boş bir veritabanında paneli denemek için örnek ekip, proje ve görev ekler. Zaten eklenmişse hiçbir şey yapmaz.</summary>
+    /// <summary>Oturumdaki ekibe örnek alt ekip, proje ve görev ekler (görevler ekibin üyelerine dağıtılır). Zaten eklenmişse hiçbir şey yapmaz.</summary>
     Task<bool> EkleAsync(CancellationToken ct = default);
 }
 
 public interface IVeritabaniHazirlayici
 {
-    /// <summary>Migration'ları uygular ve ilk verileri (roller, yetkiler, yönetici) ekler.</summary>
+    /// <summary>Migration'ları uygular ve ilk verileri (yetki listesi, asistan ayarları) ekler.</summary>
     Task HazirlaAsync(CancellationToken ct = default);
 }

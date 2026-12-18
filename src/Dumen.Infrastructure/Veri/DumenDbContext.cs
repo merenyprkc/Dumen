@@ -1,4 +1,6 @@
-﻿using System.Linq.Expressions;
+using System.Linq.Expressions;
+using Dumen.Application.Oturum;
+using Dumen.Domain;
 using Dumen.Domain.Ortak;
 using Dumen.Domain.Varliklar;
 using Microsoft.EntityFrameworkCore;
@@ -8,11 +10,20 @@ namespace Dumen.Infrastructure.Veri;
 /// <summary>
 /// Dümen veritabanı. Denetim alanları ve yumuşak silme <see cref="DenetimInterceptor"/> ile doldurulur.
 /// Masaüstünde her işlem için IDbContextFactory ile kısa ömürlü bir örnek açılır.
+/// Proje, görev, portföy ve etiketler yalnızca oturumdaki ekibe göre süzülür; "Üye" gibi yalnızca kendi
+/// görevlerini gören roller başkasının görevini hiç görmez.
 /// </summary>
-public class DumenDbContext(DbContextOptions<DumenDbContext> options) : DbContext(options)
+public class DumenDbContext(DbContextOptions<DumenDbContext> options, IOturum? oturum = null) : DbContext(options)
 {
+    // Sorgu filtrelerinde kullanılır; EF her sorguda o anki bağlamın değerini okur
+    private int AktifEkipId => oturum?.EkipId ?? -1;
+    private bool SadeceKendiGorevleri => oturum?.Kapsam == RolKapsami.Kendisi;
+    private int? Ben => oturum?.KullaniciId;
+
     public DbSet<Kullanici> Kullanicilar => Set<Kullanici>();
     public DbSet<Ekip> Ekipler => Set<Ekip>();
+    public DbSet<AltEkip> AltEkipler => Set<AltEkip>();
+    public DbSet<EkipUyeligi> EkipUyelikleri => Set<EkipUyeligi>();
     public DbSet<Rol> Roller => Set<Rol>();
     public DbSet<Yetki> Yetkiler => Set<Yetki>();
     public DbSet<Portfoy> Portfoyler => Set<Portfoy>();
@@ -37,20 +48,33 @@ public class DumenDbContext(DbContextOptions<DumenDbContext> options) : DbContex
     public DbSet<AiKota> AiKotalari => Set<AiKota>();
     public DbSet<AiOneri> AiOnerileri => Set<AiOneri>();
 
+    protected override void ConfigureConventions(ModelConfigurationBuilder c)
+    {
+        // Tarihler yerel saat olarak saklanır (DateTime.Now); PostgreSQL'de saat dilimsiz sütun
+        c.Properties<DateTime>().HaveColumnType("timestamp without time zone");
+    }
+
     protected override void OnModelCreating(ModelBuilder b)
     {
         b.ApplyConfigurationsFromAssembly(typeof(DumenDbContext).Assembly);
 
-        // Tüm VarlikTabani türleri için ortak kurallar: rowversion ve yumuşak silme filtresi
+        // Tüm VarlikTabani türleri için ortak kurallar: sürüm (eş zamanlılık) ve yumuşak silme filtresi
         foreach (var tur in b.Model.GetEntityTypes().Where(t => typeof(VarlikTabani).IsAssignableFrom(t.ClrType)))
         {
-            b.Entity(tur.ClrType).Property(nameof(VarlikTabani.RowVersion)).IsRowVersion();
+            b.Entity(tur.ClrType).Property(nameof(VarlikTabani.SatirSurumu)).IsRowVersion();
 
             var p = Expression.Parameter(tur.ClrType, "e");
             var filtre = Expression.Lambda(
                 Expression.Not(Expression.Property(p, nameof(VarlikTabani.SilindiMi))), p);
             b.Entity(tur.ClrType).HasQueryFilter(filtre);
         }
+
+        // Ekibe ait kayıtlar: yalnızca oturumdaki ekibinki görünür
+        b.Entity<Proje>().HasQueryFilter(x => !x.SilindiMi && x.EkipId == AktifEkipId);
+        b.Entity<Portfoy>().HasQueryFilter(x => !x.SilindiMi && x.EkipId == AktifEkipId);
+        b.Entity<Etiket>().HasQueryFilter(x => !x.SilindiMi && x.EkipId == AktifEkipId);
+        b.Entity<Gorev>().HasQueryFilter(x => !x.SilindiMi && x.Proje.EkipId == AktifEkipId
+                                              && (!SadeceKendiGorevleri || x.AtananId == Ben));
 
         // Zincirleme silme kapalı; kayıtlar yumuşak silinir
         foreach (var fk in b.Model.GetEntityTypes().SelectMany(t => t.GetForeignKeys()))

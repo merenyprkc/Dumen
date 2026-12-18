@@ -1,11 +1,23 @@
+using Dumen.Domain;
+
 namespace Dumen.Application.Oturum;
 
-/// <summary>Giriş yapmış kullanıcının bilgisi. Servisler yetki kontrolünü bunun üzerinden yapar.</summary>
+/// <summary>Giriş yapmış kullanıcının ve çalıştığı ekibin bilgisi. Servisler yetki kontrolünü bunun üzerinden yapar.</summary>
 public interface IOturum
 {
     int? KullaniciId { get; }
     string? AdSoyad { get; }
     bool GirisYapildiMi { get; }
+
+    /// <summary>Çalışılan ekip; kullanıcı henüz bir ekibe katılmadıysa null.</summary>
+    int? EkipId { get; }
+    string? EkipAdi { get; }
+    string? RolAdi { get; }
+    RolKapsami Kapsam { get; }
+    int? AltEkipId { get; }
+    /// <summary>Kullanıcının alt ekibindeki kişiler (kendisi dahil). Ekip Lideri bu kişilerin görevlerini yönetir.</summary>
+    IReadOnlySet<int> AltEkipUyeleri { get; }
+
     bool YetkisiVarMi(string yetkiKodu);
 }
 
@@ -13,32 +25,67 @@ public interface IOturum
 public sealed class MasaustuOturum : IOturum
 {
     private HashSet<string> _yetkiler = new(StringComparer.OrdinalIgnoreCase);
+    private HashSet<int> _altEkip = [];
 
     public int? KullaniciId { get; private set; }
     public string? AdSoyad { get; private set; }
     public bool GirisYapildiMi => KullaniciId.HasValue;
 
-    public void Baslat(int kullaniciId, string adSoyad, IEnumerable<string> yetkiler)
+    public int? EkipId { get; private set; }
+    public string? EkipAdi { get; private set; }
+    public string? RolAdi { get; private set; }
+    public RolKapsami Kapsam { get; private set; } = RolKapsami.Kendisi;
+    public int? AltEkipId { get; private set; }
+    public IReadOnlySet<int> AltEkipUyeleri => _altEkip;
+
+    /// <summary>Ekip seçilene kadar kullanıcının hiçbir yetkisi yoktur.</summary>
+    public void Baslat(int kullaniciId, string adSoyad)
     {
+        Kapat();
         KullaniciId = kullaniciId;
         AdSoyad = adSoyad;
+    }
+
+    public void EkibeGir(int ekipId, string ekipAdi, string? rolAdi, RolKapsami kapsam, int? altEkipId,
+        IEnumerable<int> altEkipUyeleri, IEnumerable<string> yetkiler)
+    {
+        EkipId = ekipId;
+        EkipAdi = ekipAdi;
+        RolAdi = rolAdi;
+        Kapsam = kapsam;
+        AltEkipId = altEkipId;
+        _altEkip = [.. altEkipUyeleri];
+        if (KullaniciId is { } id) _altEkip.Add(id);
         _yetkiler = new HashSet<string>(yetkiler, StringComparer.OrdinalIgnoreCase);
+    }
+
+    public void EktenCik()
+    {
+        EkipId = null;
+        EkipAdi = null;
+        RolAdi = null;
+        Kapsam = RolKapsami.Kendisi;
+        AltEkipId = null;
+        _altEkip = [];
+        _yetkiler = new(StringComparer.OrdinalIgnoreCase);
     }
 
     public void Kapat()
     {
+        EktenCik();
         KullaniciId = null;
         AdSoyad = null;
-        _yetkiler.Clear();
     }
 
-    public bool YetkisiVarMi(string yetkiKodu) => _yetkiler.Contains(yetkiKodu);
+    public bool YetkisiVarMi(string yetkiKodu) => EkipId is not null && _yetkiler.Contains(yetkiKodu);
 }
 
-public sealed class YetkiYokException(string yetkiKodu)
-    : Exception($"Bu işlem için yetkiniz yok ({yetkiKodu}).")
+public sealed class YetkiYokException : Exception
 {
-    public string YetkiKodu { get; } = yetkiKodu;
+    public YetkiYokException(string yetkiKodu) : base($"Bu işlem için yetkiniz yok ({yetkiKodu}).") => YetkiKodu = yetkiKodu;
+    public YetkiYokException(string yetkiKodu, string mesaj) : base(mesaj) => YetkiKodu = yetkiKodu;
+
+    public string YetkiKodu { get; }
 }
 
 public static class OturumUzantilari
@@ -48,5 +95,26 @@ public static class OturumUzantilari
     {
         if (!oturum.YetkisiVarMi(yetkiKodu))
             throw new YetkiYokException(yetkiKodu);
+    }
+
+    public static int EkipGerekli(this IOturum oturum) =>
+        oturum.EkipId ?? throw new InvalidOperationException("Önce bir ekibe katılmalısınız.");
+
+    /// <summary>Atanan kişisi verilen görev, rolün kapsamında mı? (Ekip Lideri: kendi alt ekibi ya da atanmamış; Üye: yalnızca kendisi)</summary>
+    public static bool KapsamdaMi(this IOturum oturum, int? atananId) => oturum.Kapsam switch
+    {
+        RolKapsami.TumEkip => true,
+        RolKapsami.AltEkip => atananId is null || oturum.AltEkipUyeleri.Contains(atananId.Value),
+        _ => atananId == oturum.KullaniciId,
+    };
+
+    /// <summary>Yetki ve kapsam denetimi birlikte: ör. Ekip Lideri başka alt ekibin görevini düzenleyemez.</summary>
+    public static void GorevYetkisiGerekli(this IOturum oturum, string yetkiKodu, int? atananId)
+    {
+        oturum.YetkiGerekli(yetkiKodu);
+        if (!oturum.KapsamdaMi(atananId))
+            throw new YetkiYokException(yetkiKodu, oturum.Kapsam == RolKapsami.AltEkip
+                ? "Bu görev sizin alt ekibinizden birine ait değil; yalnızca kendi alt ekibinizin görevlerini değiştirebilirsiniz."
+                : "Yalnızca kendinize atanan görevleri değiştirebilirsiniz.");
     }
 }

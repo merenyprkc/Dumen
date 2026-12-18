@@ -15,6 +15,12 @@ public abstract class VarlikTabani
     /// <summary>Yumuşak silme. Silinen kayıtlar sorgulara gelmez.</summary>
     public bool SilindiMi { get; set; }
 
-    /// <summary>İyimser eş zamanlılık kontrolü için SQL Server rowversion.</summary>
-    public byte[] RowVersion { get; set; } = [];
+    /// <summary>İyimser eş zamanlılık kontrolü. PostgreSQL'de satırın sistem sürümüne (xmin) bağlanır.</summary>
+    public uint SatirSurumu { get; set; }
+}
+
+/// <summary>Bir ekibe ait kayıt. Yeni eklenirken ekip, oturumdaki ekipten doldurulur.</summary>
+public interface IEkipVarligi
+{
+    int EkipId { get; set; }
 }

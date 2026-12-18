@@ -17,6 +17,24 @@ public enum Oncelik
     Acil = 3
 }
 
+/// <summary>Rolün hangi görevler üzerinde geçerli olduğu.</summary>
+public enum RolKapsami
+{
+    /// <summary>Ekibin tüm görevleri.</summary>
+    TumEkip = 0,
+    /// <summary>Yalnızca kendi alt ekibindeki kişilerin görevleri.</summary>
+    AltEkip = 1,
+    /// <summary>Yalnızca kendisine atanan görevler; başkalarının görevlerini görmez.</summary>
+    Kendisi = 2
+}
+
+public enum UyelikDurumu
+{
+    Bekliyor = 0,
+    Aktif = 1,
+    Reddedildi = 2
+}
+
 public enum ProjeRolu
 {
     Yonetici = 0,

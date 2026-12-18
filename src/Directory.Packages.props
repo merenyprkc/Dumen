@@ -7,7 +7,9 @@
   </PropertyGroup>
   <ItemGroup>
     <!-- Veri -->
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.SqlServer" Version="$(NetSurum)" />
+    <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
+    <!-- Npgsql bir alt sürüm geriden geliyor; EF Core sürümü burada sabitlenir -->
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Relational" Version="$(NetSurum)" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="$(NetSurum)" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.InMemory" Version="$(NetSurum)" />
     <PackageVersion Include="Microsoft.Extensions.Identity.Core" Version="$(NetSurum)" />

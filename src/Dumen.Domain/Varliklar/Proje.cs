@@ -2,8 +2,9 @@ using Dumen.Domain.Ortak;
 
 namespace Dumen.Domain.Varliklar;
 
-public class Portfoy : VarlikTabani
+public class Portfoy : VarlikTabani, IEkipVarligi
 {
+    public int EkipId { get; set; }
     public string Ad { get; set; } = "";
     public string? Aciklama { get; set; }
     public int? SorumluId { get; set; }
@@ -12,8 +13,9 @@ public class Portfoy : VarlikTabani
     public ICollection<Proje> Projeler { get; set; } = [];
 }
 
-public class Proje : VarlikTabani
+public class Proje : VarlikTabani, IEkipVarligi
 {
+    public int EkipId { get; set; }
     public string Kod { get; set; } = "";
     public string Ad { get; set; } = "";
     public string? Aciklama { get; set; }

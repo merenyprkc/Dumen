@@ -34,9 +34,10 @@ public sealed class ProjeServisi(IDbContextFactory<DumenDbContext> fabrika, IOtu
         if (string.IsNullOrWhiteSpace(dto.Kod)) throw new ArgumentException("Proje kodu boş olamaz.");
         if (dto.BaslangicTarihi > dto.BitisTarihi) throw new ArgumentException("Bitiş tarihi başlangıçtan önce olamaz.");
 
+        var ekipId = oturum.EkipGerekli();
         await using var db = await fabrika.CreateDbContextAsync(ct);
         var kod = dto.Kod.Trim().ToUpperInvariant();
-        if (await db.Projeler.IgnoreQueryFilters().AnyAsync(p => p.Kod == kod && p.Id != dto.Id, ct))
+        if (await db.Projeler.IgnoreQueryFilters().AnyAsync(p => p.EkipId == ekipId && p.Kod == kod && p.Id != dto.Id, ct))
             throw new ArgumentException($"'{kod}' kodlu başka bir proje zaten var.");
 
         Proje proje;
@@ -108,8 +109,11 @@ public sealed class ProjeServisi(IDbContextFactory<DumenDbContext> fabrika, IOtu
     public async Task<ProjeSecenekleri> SecenekleriGetirAsync(CancellationToken ct = default)
     {
         await using var db = await fabrika.CreateDbContextAsync(ct);
-        var kullanicilar = await db.Kullanicilar.AsNoTracking().Where(k => k.AktifMi)
-            .OrderBy(k => k.AdSoyad).Select(k => new SecenekDto(k.Id, k.AdSoyad)).ToListAsync(ct);
+        // Yalnızca ekibin aktif üyeleri
+        var ekipId = oturum.EkipId ?? -1;
+        var kullanicilar = await db.EkipUyelikleri.AsNoTracking()
+            .Where(u => u.EkipId == ekipId && u.Durum == UyelikDurumu.Aktif && u.Kullanici.AktifMi)
+            .OrderBy(u => u.Kullanici.AdSoyad).Select(u => new SecenekDto(u.KullaniciId, u.Kullanici.AdSoyad)).ToListAsync(ct);
         var portfoyler = await db.Portfoyler.AsNoTracking()
             .OrderBy(p => p.Ad).Select(p => new SecenekDto(p.Id, p.Ad)).ToListAsync(ct);
         return new ProjeSecenekleri(kullanicilar, portfoyler);

@@ -1,105 +1,82 @@
 using Dumen.Application.Dto;
 using Dumen.Application.Oturum;
 using Dumen.Domain;
-using Dumen.Domain.Varliklar;
-using Dumen.Infrastructure.Servisler;
-using Dumen.Infrastructure.Veri;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Dumen.Tests;
 
 public class ServisTestleri
 {
-    private sealed class TestFabrikasi(DbContextOptions<DumenDbContext> o) : IDbContextFactory<DumenDbContext>
+    [Fact]
+    public async Task Kaydolan_kisi_giris_yapar_ama_ekibe_katilana_kadar_yetkisi_olmaz()
     {
-        public DumenDbContext CreateDbContext() => new(o);
-    }
+        var t = await TestOrtami.HazirlaAsync(ekipKur: false);
+        t.Oturum.Kapat();
 
-    private static (TestFabrikasi Fabrika, MasaustuOturum Oturum) Hazirla()
-    {
-        var oturum = new MasaustuOturum();
-        var options = new DbContextOptionsBuilder<DumenDbContext>()
-            .UseInMemoryDatabase(Guid.NewGuid().ToString())
-            .AddInterceptors(new DenetimInterceptor(oturum))
-            .Options;
-        var fabrika = new TestFabrikasi(options);
-        new VeritabaniHazirlayici(fabrika, new PasswordHasher<Kullanici>(), NullLogger<VeritabaniHazirlayici>.Instance)
-            .HazirlaAsync().GetAwaiter().GetResult();
-        return (fabrika, oturum);
+        // Büyük harf ve e-postayla da girilebilir
+        (await t.Kimlik.GirisYapAsync("BEN@test.com", TestOrtami.Sifre)).Basarili.ShouldBeTrue();
+        t.Oturum.EkipId.ShouldBeNull();
+        t.Oturum.YetkisiVarMi(Yetkiler.ProjeOlustur).ShouldBeFalse();
     }
 
     [Fact]
-    public async Task Ilk_yonetici_dogru_sifreyle_girer_ve_tum_yetkileri_alir()
+    public async Task Ayni_eposta_ya_da_kullanici_adiyla_ikinci_hesap_acilamaz()
     {
-        var (fabrika, oturum) = Hazirla();
-        var kimlik = new KimlikServisi(fabrika, new PasswordHasher<Kullanici>(), oturum);
-
-        var sonuc = await kimlik.GirisYapAsync(VeritabaniHazirlayici.IlkYoneticiKullaniciAdi, VeritabaniHazirlayici.IlkYoneticiSifresi);
-
-        sonuc.Basarili.ShouldBeTrue();
-        oturum.YetkisiVarMi(Yetkiler.KullaniciYonet).ShouldBeTrue();
+        var t = await TestOrtami.HazirlaAsync(ekipKur: false);
+        (await t.Kimlik.KaydolAsync(new KayitDto("Başka", "BEN@test.com", "baska", TestOrtami.Sifre))).Basarili.ShouldBeFalse();
+        (await t.Kimlik.KaydolAsync(new KayitDto("Başka", "baska@test.com", "Ben", TestOrtami.Sifre))).Basarili.ShouldBeFalse();
+        (await t.Kimlik.KaydolAsync(new KayitDto("Başka", "baska@test.com", "baska", "kisa"))).Hata!.ShouldContain("8");
     }
 
     [Fact]
     public async Task Yanlis_sifre_bes_kez_girilince_hesap_kilitlenir()
     {
-        var (fabrika, oturum) = Hazirla();
-        var kimlik = new KimlikServisi(fabrika, new PasswordHasher<Kullanici>(), oturum);
+        var t = await TestOrtami.HazirlaAsync(ekipKur: false);
 
         for (var i = 0; i < 5; i++)
-            (await kimlik.GirisYapAsync("admin", "yanlis")).Basarili.ShouldBeFalse();
+            (await t.Kimlik.GirisYapAsync("ben", "yanlis")).Basarili.ShouldBeFalse();
 
-        var sonuc = await kimlik.GirisYapAsync("admin", VeritabaniHazirlayici.IlkYoneticiSifresi);
+        var sonuc = await t.Kimlik.GirisYapAsync("ben", TestOrtami.Sifre);
         sonuc.Basarili.ShouldBeFalse();
         sonuc.Hata!.ShouldContain("kilitli");
     }
 
     [Fact]
-    public async Task Yetkisiz_kullanici_proje_olusturamaz()
+    public async Task Uye_rolundeki_kisi_proje_olusturamaz()
     {
-        var (fabrika, oturum) = Hazirla();
-        oturum.Baslat(1, "Test", []);
-        var projeler = new ProjeServisi(fabrika, oturum);
+        var t = await TestOrtami.HazirlaAsync();
+        await t.KisiEkleAsync("ali", "Ali Demir");
+        await t.GirisAsync("ali");
 
         await Should.ThrowAsync<YetkiYokException>(() =>
-            projeler.KaydetAsync(new ProjeKaydetDto { Kod = "A", Ad = "Deneme" }));
+            t.Projeler.KaydetAsync(new ProjeKaydetDto { Kod = "A", Ad = "Deneme" }));
     }
 
     [Fact]
     public async Task Yeni_projeye_varsayilan_durumlar_eklenir_ve_gorev_ilk_duruma_duser()
     {
-        var (fabrika, oturum) = Hazirla();
-        var kimlik = new KimlikServisi(fabrika, new PasswordHasher<Kullanici>(), oturum);
-        await kimlik.GirisYapAsync("admin", VeritabaniHazirlayici.IlkYoneticiSifresi);
-        var projeler = new ProjeServisi(fabrika, oturum);
-        var gorevler = new GorevServisi(fabrika, oturum);
+        var t = await TestOrtami.HazirlaAsync();
 
-        var projeId = await projeler.KaydetAsync(new ProjeKaydetDto { Kod = "dmn", Ad = "Dümen" });
-        var gorevId = await gorevler.KaydetAsync(new GorevKaydetDto { ProjeId = projeId, Baslik = "İlk görev", AtananId = oturum.KullaniciId });
+        var projeId = await t.Projeler.KaydetAsync(new ProjeKaydetDto { Kod = "dmn", Ad = "Dümen" });
+        var gorevId = await t.Gorevler.KaydetAsync(new GorevKaydetDto { ProjeId = projeId, Baslik = "İlk görev", AtananId = t.Ben });
 
-        var gorev = await gorevler.GetirAsync(gorevId);
+        var gorev = await t.Gorevler.GetirAsync(gorevId);
         gorev!.DurumAdi.ShouldBe("Yapılacak");
-        (await projeler.ListeleAsync()).Single().Kod.ShouldBe("DMN");
-        (await gorevler.BanaAtananlarAsync()).Count.ShouldBe(1);
+        (await t.Projeler.ListeleAsync()).Single().Kod.ShouldBe("DMN");
+        (await t.Gorevler.BanaAtananlarAsync()).Count.ShouldBe(1);
     }
 
     [Fact]
     public async Task Silinen_gorev_fiziksel_olarak_silinmez_ama_listede_gorunmez()
     {
-        var (fabrika, oturum) = Hazirla();
-        await new KimlikServisi(fabrika, new PasswordHasher<Kullanici>(), oturum)
-            .GirisYapAsync("admin", VeritabaniHazirlayici.IlkYoneticiSifresi);
-        var projeler = new ProjeServisi(fabrika, oturum);
-        var gorevler = new GorevServisi(fabrika, oturum);
-        var projeId = await projeler.KaydetAsync(new ProjeKaydetDto { Kod = "X", Ad = "X" });
-        var gorevId = await gorevler.KaydetAsync(new GorevKaydetDto { ProjeId = projeId, Baslik = "Silinecek" });
+        var t = await TestOrtami.HazirlaAsync();
+        var projeId = await t.Projeler.KaydetAsync(new ProjeKaydetDto { Kod = "X", Ad = "X" });
+        var gorevId = await t.Gorevler.KaydetAsync(new GorevKaydetDto { ProjeId = projeId, Baslik = "Silinecek" });
 
-        await gorevler.SilAsync(gorevId);
+        await t.Gorevler.SilAsync(gorevId);
 
-        (await gorevler.ProjeGorevleriAsync(projeId)).ShouldBeEmpty();
-        await using var db = fabrika.CreateDbContext();
+        (await t.Gorevler.ProjeGorevleriAsync(projeId)).ShouldBeEmpty();
+        await using var db = t.Db.CreateDbContext();
         (await db.Gorevler.IgnoreQueryFilters().CountAsync()).ShouldBe(1);
     }
 }

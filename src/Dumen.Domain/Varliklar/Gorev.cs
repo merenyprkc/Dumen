@@ -51,8 +51,9 @@ public class KontrolListesiMaddesi : VarlikTabani
     public int Sira { get; set; }
 }
 
-public class Etiket : VarlikTabani
+public class Etiket : VarlikTabani, IEkipVarligi
 {
+    public int EkipId { get; set; }
     public string Ad { get; set; } = "";
     public string? Renk { get; set; }
 

@@ -12,8 +12,9 @@ public sealed class PanelServisi(IDbContextFactory<DumenDbContext> fabrika, IOtu
     public async Task<PanelDto> GetirAsync(CancellationToken ct = default)
     {
         var id = oturum.KullaniciId ?? throw new InvalidOperationException("Oturum açık değil.");
-        // Portföy yönetme yetkisi olanlar (sistem ve portföy yöneticisi) her şeyi görür
-        var tumu = oturum.YetkisiVarMi(Yetkiler.PortfoyYonet);
+        // Yönetici ve Ekip Lideri ekibin bütün projelerini görür; Üye yalnızca içinde yer aldığı projeleri
+        var tumu = oturum.Kapsam != RolKapsami.Kendisi;
+        var ekipId = oturum.EkipId ?? -1;
 
         var bugun = DateTime.Today;
         var haftaBasi = bugun.AddDays(-(((int)bugun.DayOfWeek + 6) % 7)); // pazartesi
@@ -22,7 +23,7 @@ public sealed class PanelServisi(IDbContextFactory<DumenDbContext> fabrika, IOtu
 
         var gorunurProjeler = db.Projeler.AsNoTracking()
             .Where(p => !p.SablonMu && !p.ArsivMi &&
-                        (tumu || p.SahibiId == id || p.Uyeler.Any(u => u.KullaniciId == id)));
+                        (tumu || p.SahibiId == id || p.Uyeler.Any(u => u.KullaniciId == id) || p.Gorevler.Any(g => g.AtananId == id)));
         var gorunurIdler = gorunurProjeler.Select(p => p.Id);
 
         var benimGorevlerim = db.Gorevler.AsNoTracking()
@@ -39,10 +40,15 @@ public sealed class PanelServisi(IDbContextFactory<DumenDbContext> fabrika, IOtu
 
         var projeler = await Sorgular.ProjeOzeti(gorunurProjeler.OrderBy(p => p.Ad)).ToListAsync(ct);
 
-        var ekipler = await db.Ekipler.AsNoTracking()
-            .Where(e => tumu || e.YoneticiId == id || e.Uyeler.Any(u => u.Id == id))
-            .OrderBy(e => e.Ad)
-            .Select(e => new EkipOzetDto(e.Id, e.Ad, e.Yonetici != null ? e.Yonetici.AdSoyad : null, e.Uyeler.Count()))
+        // Ekibin alt ekipleri; Üye yalnızca kendi alt ekibini görür
+        var altEkipId = oturum.AltEkipId;
+        var ekipler = await db.AltEkipler.AsNoTracking()
+            .Where(a => a.EkipId == ekipId && (tumu || a.Id == altEkipId))
+            .OrderBy(a => a.Ad)
+            .Select(a => new EkipOzetDto(a.Id, a.Ad,
+                a.Uyeler.Where(u => u.Durum == UyelikDurumu.Aktif && u.Rol != null && u.Rol.Kapsam == RolKapsami.AltEkip)
+                    .Select(u => u.Kullanici.AdSoyad).FirstOrDefault(),
+                a.Uyeler.Count(u => u.Durum == UyelikDurumu.Aktif)))
             .ToListAsync(ct);
 
         // Gecikenler en üstte, sonra bitiş tarihi yakın olanlar; tarihsizler en sonda

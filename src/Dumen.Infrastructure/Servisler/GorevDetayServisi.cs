@@ -82,9 +82,11 @@ public sealed class GorevDetayServisi(IDbContextFactory<DumenDbContext> fabrika,
 
     public async Task TasiAsync(int gorevId, int durumId, int? sira = null, CancellationToken ct = default)
     {
-        oturum.YetkiGerekli(Yetkiler.GorevDuzenle);
+        // Durum değiştirmek için görev düzenleme ya da yalnızca durum değiştirme yetkisi yeter (Üye kendi görevini taşıyabilir)
+        var yetki = oturum.YetkisiVarMi(Yetkiler.GorevDuzenle) ? Yetkiler.GorevDuzenle : Yetkiler.GorevDurumDegistir;
         await using var db = await fabrika.CreateDbContextAsync(ct);
         var gorev = await db.Gorevler.SingleAsync(g => g.Id == gorevId, ct);
+        oturum.GorevYetkisiGerekli(yetki, gorev.AtananId);
         var durum = await db.IsAkisiDurumlari.SingleAsync(d => d.Id == durumId && d.ProjeId == gorev.ProjeId, ct);
 
         // Hedef sütundaki diğer görevler sırasıyla; taşınan görev istenen yere girer, sıralar baştan numaralanır
@@ -103,8 +105,17 @@ public sealed class GorevDetayServisi(IDbContextFactory<DumenDbContext> fabrika,
         await db.SaveChangesAsync(ct);
     }
 
-    public Task AtaAsync(int gorevId, int? kullaniciId, CancellationToken ct = default) =>
-        Guncelle(gorevId, g => g.AtananId = kullaniciId, ct);
+    public async Task AtaAsync(int gorevId, int? kullaniciId, CancellationToken ct = default)
+    {
+        // Ekip Lideri yalnızca kendi alt ekibindekilere atayabilir
+        oturum.GorevYetkisiGerekli(Yetkiler.GorevDuzenle, kullaniciId);
+        await using var db = await fabrika.CreateDbContextAsync(ct);
+        if (kullaniciId is { } k) await Sorgular.EkipUyesiGerekliAsync(db, oturum, k, ct);
+        var gorev = await db.Gorevler.SingleAsync(g => g.Id == gorevId, ct);
+        oturum.GorevYetkisiGerekli(Yetkiler.GorevDuzenle, gorev.AtananId);
+        gorev.AtananId = kullaniciId;
+        await db.SaveChangesAsync(ct);
+    }
 
     public Task OncelikAyarlaAsync(int gorevId, Oncelik oncelik, CancellationToken ct = default) =>
         Guncelle(gorevId, g => g.Oncelik = oncelik, ct);
@@ -137,6 +148,7 @@ public sealed class GorevDetayServisi(IDbContextFactory<DumenDbContext> fabrika,
         oturum.YetkiGerekli(Yetkiler.GorevDuzenle);
         if (string.IsNullOrWhiteSpace(ad)) throw new ArgumentException("Kilometre taşının adı boş olamaz.");
         await using var db = await fabrika.CreateDbContextAsync(ct);
+        if (!await db.Projeler.AnyAsync(p => p.Id == projeId, ct)) throw new InvalidOperationException("Proje bulunamadı.");
         var k = new Kilometretasi { ProjeId = projeId, Ad = ad.Trim(), Tarih = tarih.Date };
         db.Kilometretaslari.Add(k);
         await db.SaveChangesAsync(ct);
@@ -147,7 +159,7 @@ public sealed class GorevDetayServisi(IDbContextFactory<DumenDbContext> fabrika,
     {
         oturum.YetkiGerekli(Yetkiler.GorevDuzenle);
         await using var db = await fabrika.CreateDbContextAsync(ct);
-        db.Kilometretaslari.Remove(await db.Kilometretaslari.SingleAsync(k => k.Id == id, ct));
+        db.Kilometretaslari.Remove(await db.Kilometretaslari.SingleAsync(k => k.Id == id && k.Proje.EkipId == oturum.EkipId, ct));
         await db.SaveChangesAsync(ct);
     }
 
@@ -157,6 +169,7 @@ public sealed class GorevDetayServisi(IDbContextFactory<DumenDbContext> fabrika,
         await using var db = await fabrika.CreateDbContextAsync(ct);
         var k = await db.Gorevler.Include(g => g.KontrolListesi).Include(g => g.Etiketler)
             .AsNoTracking().SingleAsync(g => g.Id == gorevId, ct);
+        oturum.GorevYetkisiGerekli(Yetkiler.GorevDuzenle, k.AtananId);
         var sonSira = await db.Gorevler.Where(g => g.ProjeId == k.ProjeId && g.DurumId == k.DurumId)
             .MaxAsync(g => (int?)g.Sira, ct) ?? -1;
         var etiketIdleri = k.Etiketler.Select(e => e.Id).ToList();
@@ -184,9 +197,9 @@ public sealed class GorevDetayServisi(IDbContextFactory<DumenDbContext> fabrika,
     public async Task GeriYukleAsync(int gorevId, CancellationToken ct = default)
     {
         await using var db = await fabrika.CreateDbContextAsync(ct);
-        var gorev = await db.Gorevler.IgnoreQueryFilters().SingleAsync(g => g.Id == gorevId, ct);
-        if (!oturum.YetkisiVarMi(Yetkiler.GorevSil) && gorev.OlusturanId != oturum.KullaniciId)
-            throw new YetkiYokException(Yetkiler.GorevSil);
+        var gorev = await db.Gorevler.IgnoreQueryFilters().SingleAsync(g => g.Id == gorevId && g.Proje.EkipId == oturum.EkipId, ct);
+        if (gorev.OlusturanId != oturum.KullaniciId || !oturum.YetkisiVarMi(Yetkiler.GorevDuzenle))
+            oturum.GorevYetkisiGerekli(Yetkiler.GorevSil, gorev.AtananId);
         gorev.SilindiMi = false;
         await db.SaveChangesAsync(ct);
     }
@@ -196,7 +209,9 @@ public sealed class GorevDetayServisi(IDbContextFactory<DumenDbContext> fabrika,
         oturum.YetkiGerekli(Yetkiler.GorevDuzenle);
         if (string.IsNullOrWhiteSpace(metin)) throw new ArgumentException("Alt görev boş olamaz.");
         await using var db = await fabrika.CreateDbContextAsync(ct);
-        if (!await db.Gorevler.AnyAsync(g => g.Id == gorevId, ct)) throw new InvalidOperationException("Görev bulunamadı.");
+        var atanan = await db.Gorevler.Where(g => g.Id == gorevId).Select(g => new { g.AtananId }).SingleOrDefaultAsync(ct)
+                     ?? throw new InvalidOperationException("Görev bulunamadı.");
+        oturum.GorevYetkisiGerekli(Yetkiler.GorevDuzenle, atanan.AtananId);
         var sira = await db.KontrolListesiMaddeleri.Where(m => m.GorevId == gorevId).MaxAsync(m => (int?)m.Sira, ct) ?? -1;
         var madde = new KontrolListesiMaddesi { GorevId = gorevId, Metin = metin.Trim(), Sira = sira + 1 };
         db.KontrolListesiMaddeleri.Add(madde);
@@ -208,7 +223,7 @@ public sealed class GorevDetayServisi(IDbContextFactory<DumenDbContext> fabrika,
     {
         oturum.YetkiGerekli(Yetkiler.GorevDuzenle);
         await using var db = await fabrika.CreateDbContextAsync(ct);
-        var madde = await db.KontrolListesiMaddeleri.SingleAsync(m => m.Id == maddeId, ct);
+        var madde = await Madde(db, maddeId, ct);
         madde.TamamlandiMi = tamamlandi;
         await db.SaveChangesAsync(ct);
     }
@@ -217,7 +232,7 @@ public sealed class GorevDetayServisi(IDbContextFactory<DumenDbContext> fabrika,
     {
         oturum.YetkiGerekli(Yetkiler.GorevDuzenle);
         await using var db = await fabrika.CreateDbContextAsync(ct);
-        db.KontrolListesiMaddeleri.Remove(await db.KontrolListesiMaddeleri.SingleAsync(m => m.Id == maddeId, ct));
+        db.KontrolListesiMaddeleri.Remove(await Madde(db, maddeId, ct));
         await db.SaveChangesAsync(ct);
     }
 
@@ -239,6 +254,7 @@ public sealed class GorevDetayServisi(IDbContextFactory<DumenDbContext> fabrika,
             .Distinct(StringComparer.CurrentCultureIgnoreCase).ToList();
         await using var db = await fabrika.CreateDbContextAsync(ct);
         var gorev = await db.Gorevler.Include(g => g.Etiketler).SingleAsync(g => g.Id == gorevId, ct);
+        oturum.GorevYetkisiGerekli(Yetkiler.GorevDuzenle, gorev.AtananId);
         var mevcut = await db.Etiketler.ToListAsync(ct);
         gorev.Etiketler.Clear();
         foreach (var ad in istenen)
@@ -254,11 +270,22 @@ public sealed class GorevDetayServisi(IDbContextFactory<DumenDbContext> fabrika,
         await db.SaveChangesAsync(ct);
     }
 
+    /// <summary>Alt maddeyi görevi üzerinden yükler; görev görünmüyorsa (başka ekip) bulunamaz.</summary>
+    private async Task<KontrolListesiMaddesi> Madde(DumenDbContext db, int maddeId, CancellationToken ct)
+    {
+        var madde = await db.KontrolListesiMaddeleri.SingleAsync(m => m.Id == maddeId, ct);
+        var gorev = await db.Gorevler.Where(g => g.Id == madde.GorevId).Select(g => new { g.AtananId }).SingleOrDefaultAsync(ct)
+                    ?? throw new InvalidOperationException("Görev bulunamadı.");
+        oturum.GorevYetkisiGerekli(Yetkiler.GorevDuzenle, gorev.AtananId);
+        return madde;
+    }
+
     private async Task Guncelle(int gorevId, Action<Gorev> degistir, CancellationToken ct)
     {
         oturum.YetkiGerekli(Yetkiler.GorevDuzenle);
         await using var db = await fabrika.CreateDbContextAsync(ct);
         var gorev = await db.Gorevler.SingleAsync(g => g.Id == gorevId, ct);
+        oturum.GorevYetkisiGerekli(Yetkiler.GorevDuzenle, gorev.AtananId);
         degistir(gorev);
         await db.SaveChangesAsync(ct);
     }

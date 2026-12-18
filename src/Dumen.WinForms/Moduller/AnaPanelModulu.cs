@@ -178,7 +178,7 @@ public sealed class AnaPanelModulu : XtraUserControl, IYenilenebilir
         _lblSelam.Text = $"{selam}, {p.AdSoyad.Split(' ')[0]}";
         _lblTarih.Text = DateTime.Today.ToString("d MMMM, dddd", Tr);
         _lblOzet.Text = p.BosMu ? "Başlamak için bir proje oluştur ya da örnek veriyle dene." : OzetCumlesi(p);
-        _btnOrnek.Visible = _oturum.YetkisiVarMi(Yetkiler.KullaniciYonet);
+        _btnOrnek.Visible = _oturum.YetkisiVarMi(Yetkiler.ProjeOlustur);
 
         _kartAktif.Ayarla(p.Kartlar.AktifProje.ToString(),
             p.BuAyBitenProje switch { 0 => "Bu ay biten proje yok", 1 => "Biri bu ay bitiyor", var n => $"{n} tanesi bu ay bitiyor" },

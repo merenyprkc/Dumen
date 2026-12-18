@@ -3,41 +3,41 @@ using Dumen.Application.Servisler;
 using Dumen.Domain;
 using Dumen.Domain.Varliklar;
 using Dumen.Infrastructure.Veri;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
 namespace Dumen.Infrastructure.Servisler;
 
-/// <summary>Paneli ve ekranları denemek için örnek veri üretir. Yalnızca kullanıcı yönetme yetkisi olanlar kullanabilir.</summary>
-public sealed class OrnekVeriServisi(
-    IDbContextFactory<DumenDbContext> fabrika,
-    IPasswordHasher<Kullanici> hasher,
-    IOturum oturum) : IOrnekVeriServisi
+/// <summary>
+/// Paneli ve ekranları denemek için oturumdaki ekibe örnek veri üretir. Yeni hesap açmaz:
+/// görevler ekibin mevcut üyelerine dağıtılır (ekipte tek kişi varsa hepsi ona).
+/// </summary>
+public sealed class OrnekVeriServisi(IDbContextFactory<DumenDbContext> fabrika, IOturum oturum) : IOrnekVeriServisi
 {
     private const string Onek = "ORN-";
-    private const string OrnekSifre = "Dumen123!";
 
     public async Task<bool> EkleAsync(CancellationToken ct = default)
     {
-        oturum.YetkiGerekli(Yetkiler.KullaniciYonet);
+        oturum.YetkiGerekli(Yetkiler.ProjeOlustur);
+        var ekipId = oturum.EkipGerekli();
         await using var db = await fabrika.CreateDbContextAsync(ct);
 
         if (await db.Projeler.AnyAsync(p => p.Kod.StartsWith(Onek), ct))
             return false;
 
         var ben = await db.Kullanicilar.SingleAsync(k => k.Id == oturum.KullaniciId, ct);
-        var uyeRolu = await db.Roller.SingleAsync(r => r.Ad == SistemRolleri.EkipUyesi, ct);
+        var digerleri = await db.EkipUyelikleri
+            .Where(u => u.EkipId == ekipId && u.Durum == UyelikDurumu.Aktif && u.KullaniciId != ben.Id)
+            .OrderBy(u => u.Id).Select(u => u.Kullanici).ToListAsync(ct);
+        var kisiler = new List<Kullanici> { ben };
+        kisiler.AddRange(digerleri);
+        Kullanici Kisi(int sira) => kisiler[sira % kisiler.Count];
+        var (ali, ayse, veli) = (Kisi(1), Kisi(2), Kisi(3));
 
-        var ayse = Kisi("Ayşe Yılmaz", "ayse", "Tasarımcı", uyeRolu);
-        var ali = Kisi("Ali Demir", "ali", "Yazılımcı", uyeRolu);
-        var veli = Kisi("Veli Kaya", "veli", "Test uzmanı", uyeRolu);
-        db.Kullanicilar.AddRange(ayse, ali, veli);
-        await db.SaveChangesAsync(ct); // kimlikler görevlerdeki "son güncelleyen" için gerekli
-
-        var yazilim = new Ekip { Ad = "Yazılım ekibi", Yonetici = ben, Uyeler = { ben, ali } };
-        var tasarim = new Ekip { Ad = "Tasarım ekibi", Yonetici = ayse, Uyeler = { ayse, ben } };
-        var test = new Ekip { Ad = "Test ekibi", Yonetici = veli, Uyeler = { veli } };
-        db.Ekipler.AddRange(yazilim, tasarim, test);
+        if (!await db.AltEkipler.AnyAsync(a => a.EkipId == ekipId, ct))
+            db.AltEkipler.AddRange(
+                new AltEkip { EkipId = ekipId, Ad = "Yazılım" },
+                new AltEkip { EkipId = ekipId, Ad = "Tasarım" },
+                new AltEkip { EkipId = ekipId, Ad = "Test" });
 
         var portfoy = new Portfoy { Ad = "Okul projeleri", Sorumlu = ben };
         db.Portfoyler.Add(portfoy);
@@ -74,17 +74,6 @@ public sealed class OrnekVeriServisi(
         await db.SaveChangesAsync(ct);
         return true;
 
-        Kullanici Kisi(string ad, string kullaniciAdi, string unvan, Rol rol)
-        {
-            var k = new Kullanici
-            {
-                AdSoyad = ad, KullaniciAdi = kullaniciAdi, Eposta = $"{kullaniciAdi}@dumen.local", Unvan = unvan,
-            };
-            k.SifreHash = hasher.HashPassword(k, OrnekSifre);
-            k.Roller.Add(rol);
-            return k;
-        }
-
         Proje Proje(Portfoy p, Kullanici sahip, string kod, string ad, ProjeDurumu durum, DateTime bas, DateTime bit,
             (Kullanici, Kullanici, Kullanici) uyeler)
         {
@@ -94,7 +83,7 @@ public sealed class OrnekVeriServisi(
                 BaslangicTarihi = bas, BitisTarihi = bit,
             };
             Sorgular.VarsayilanDurumlariEkle(proje);
-            foreach (var u in new[] { uyeler.Item1, uyeler.Item2, uyeler.Item3 })
+            foreach (var u in new[] { uyeler.Item1, uyeler.Item2, uyeler.Item3 }.Distinct())
                 proje.Uyeler.Add(new ProjeUyesi { Kullanici = u, ProjeRolu = u == sahip ? ProjeRolu.Yonetici : ProjeRolu.Uye });
             return proje;
         }

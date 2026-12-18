@@ -325,6 +325,24 @@ internal sealed class FiltreSeridi : Control
         Width = x + w + 2;
     }
 
+    /// <summary>Bir sekmenin yazısını değiştirir ("İstekler (2)" gibi) ve yerleşimi yeniler.</summary>
+    public void MetinDegistir<T>(T deger, string metin) where T : Enum
+    {
+        var i = _ogeler.FindIndex(o => o.Deger == Convert.ToInt32(deger));
+        if (i < 0 || _ogeler[i].Metin == metin) return;
+        _ogeler[i] = (metin, _ogeler[i].Deger, _ogeler[i].Alan);
+        using var f = Marka.Kalin(9.5f);
+        var x = 0;
+        for (var j = 0; j < _ogeler.Count; j++)
+        {
+            var w = TextRenderer.MeasureText(_ogeler[j].Metin, f).Width + 26;
+            _ogeler[j] = (_ogeler[j].Metin, _ogeler[j].Deger, new Rectangle(x, 1, w, 31));
+            x += w + 8;
+        }
+        Width = x - 6;
+        Invalidate();
+    }
+
     protected override void OnPaint(PaintEventArgs e)
     {
         var g = e.Graphics;

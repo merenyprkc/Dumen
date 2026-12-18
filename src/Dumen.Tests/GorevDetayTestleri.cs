@@ -12,29 +12,14 @@ namespace Dumen.Tests;
 
 public class GorevDetayTestleri
 {
-    private sealed class TestFabrikasi(DbContextOptions<DumenDbContext> o) : IDbContextFactory<DumenDbContext>
-    {
-        public DumenDbContext CreateDbContext() => new(o);
-    }
-
     private int? _ben;
 
     private async Task<(GorevServisi Gorevler, GorevDetayServisi Detay, int ProjeId, IReadOnlyList<DurumDto> Durumlar)> HazirlaAsync()
     {
-        var oturum = new MasaustuOturum();
-        var options = new DbContextOptionsBuilder<DumenDbContext>()
-            .UseInMemoryDatabase(Guid.NewGuid().ToString())
-            .AddInterceptors(new DenetimInterceptor(oturum))
-            .Options;
-        var fabrika = new TestFabrikasi(options);
-        var hasher = new PasswordHasher<Kullanici>();
-        await new VeritabaniHazirlayici(fabrika, hasher, NullLogger<VeritabaniHazirlayici>.Instance).HazirlaAsync();
-        (await new KimlikServisi(fabrika, hasher, oturum).GirisYapAsync("admin", "Dumen123!")).Basarili.ShouldBeTrue();
-
-        _ben = oturum.KullaniciId;
-        var projeId = await new ProjeServisi(fabrika, oturum).KaydetAsync(new ProjeKaydetDto { Kod = "T1", Ad = "Test" });
-        var detay = new GorevDetayServisi(fabrika, oturum);
-        return (new GorevServisi(fabrika, oturum), detay, projeId, await detay.DurumlariGetirAsync(projeId));
+        var t = await TestOrtami.HazirlaAsync();
+        _ben = t.Ben;
+        var projeId = await t.Projeler.KaydetAsync(new ProjeKaydetDto { Kod = "T1", Ad = "Test" });
+        return (t.Gorevler, t.Detay, projeId, await t.Detay.DurumlariGetirAsync(projeId));
     }
 
     private static Task<int> GorevEkle(GorevServisi s, int projeId, string baslik) =>

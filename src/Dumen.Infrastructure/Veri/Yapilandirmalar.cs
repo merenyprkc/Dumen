@@ -12,16 +12,12 @@ internal sealed class KullaniciYapilandirma : IEntityTypeConfiguration<Kullanici
         b.Property(x => x.Eposta).HasMaxLength(200).IsRequired();
         b.Property(x => x.KullaniciAdi).HasMaxLength(50).IsRequired();
         b.Property(x => x.SifreHash).HasMaxLength(500);
-        b.Property(x => x.WindowsHesabi).HasMaxLength(150);
         b.Property(x => x.Unvan).HasMaxLength(100);
         b.Property(x => x.Tema).HasMaxLength(100);
         b.Property(x => x.SaatlikUcret).HasPrecision(18, 2);
         b.Property(x => x.HaftalikKapasiteSaat).HasPrecision(5, 2);
         b.HasIndex(x => x.KullaniciAdi).IsUnique();
         b.HasIndex(x => x.Eposta).IsUnique();
-
-        b.HasMany(x => x.Ekipler).WithMany(x => x.Uyeler).UsingEntity("KullaniciEkip");
-        b.HasMany(x => x.Roller).WithMany(x => x.Kullanicilar).UsingEntity("KullaniciRol");
     }
 }
 
@@ -30,8 +26,33 @@ internal sealed class EkipYapilandirma : IEntityTypeConfiguration<Ekip>
     public void Configure(EntityTypeBuilder<Ekip> b)
     {
         b.Property(x => x.Ad).HasMaxLength(100).IsRequired();
-        b.HasOne(x => x.Yonetici).WithMany().HasForeignKey(x => x.YoneticiId);
+        b.Property(x => x.Aciklama).HasMaxLength(500);
+        b.Property(x => x.DavetKodu).HasMaxLength(20).IsRequired();
+        b.HasIndex(x => x.DavetKodu).IsUnique();
     }
+}
+
+internal sealed class AltEkipYapilandirma : IEntityTypeConfiguration<AltEkip>
+{
+    public void Configure(EntityTypeBuilder<AltEkip> b)
+    {
+        b.Property(x => x.Ad).HasMaxLength(100).IsRequired();
+        b.HasOne(x => x.Ekip).WithMany(x => x.AltEkipler).HasForeignKey(x => x.EkipId);
+    }
+}
+
+internal sealed class EkipUyeligiYapilandirma : IEntityTypeConfiguration<EkipUyeligi>
+{
+    public void Configure(EntityTypeBuilder<EkipUyeligi> b)
+    {
+        b.HasOne(x => x.Ekip).WithMany(x => x.Uyelikler).HasForeignKey(x => x.EkipId);
+        b.HasOne(x => x.Kullanici).WithMany(x => x.Uyelikler).HasForeignKey(x => x.KullaniciId);
+        b.HasOne(x => x.Rol).WithMany().HasForeignKey(x => x.RolId);
+        b.HasOne(x => x.AltEkip).WithMany(x => x.Uyeler).HasForeignKey(x => x.AltEkipId);
+        b.HasIndex(x => new { x.EkipId, x.KullaniciId }).IsUnique().HasFilter(Silinmemis);
+    }
+
+    internal const string Silinmemis = "\"SilindiMi\" = false";
 }
 
 internal sealed class RolYapilandirma : IEntityTypeConfiguration<Rol>
@@ -39,7 +60,8 @@ internal sealed class RolYapilandirma : IEntityTypeConfiguration<Rol>
     public void Configure(EntityTypeBuilder<Rol> b)
     {
         b.Property(x => x.Ad).HasMaxLength(100).IsRequired();
-        b.HasIndex(x => x.Ad).IsUnique();
+        b.HasOne(x => x.Ekip).WithMany(x => x.Roller).HasForeignKey(x => x.EkipId);
+        b.HasIndex(x => new { x.EkipId, x.Ad }).IsUnique().HasFilter(EkipUyeligiYapilandirma.Silinmemis);
         b.HasMany(x => x.Yetkiler).WithMany(x => x.Roller).UsingEntity("RolYetki");
     }
 }
@@ -59,6 +81,7 @@ internal sealed class PortfoyYapilandirma : IEntityTypeConfiguration<Portfoy>
     {
         b.Property(x => x.Ad).HasMaxLength(150).IsRequired();
         b.HasOne(x => x.Sorumlu).WithMany().HasForeignKey(x => x.SorumluId);
+        b.HasOne<Ekip>().WithMany().HasForeignKey(x => x.EkipId);
     }
 }
 
@@ -70,7 +93,8 @@ internal sealed class ProjeYapilandirma : IEntityTypeConfiguration<Proje>
         b.Property(x => x.Ad).HasMaxLength(200).IsRequired();
         b.Property(x => x.Butce).HasPrecision(18, 2);
         b.Property(x => x.Renk).HasMaxLength(20);
-        b.HasIndex(x => x.Kod).IsUnique().HasFilter("[SilindiMi] = 0");
+        b.HasIndex(x => new { x.EkipId, x.Kod }).IsUnique().HasFilter(EkipUyeligiYapilandirma.Silinmemis);
+        b.HasOne<Ekip>().WithMany().HasForeignKey(x => x.EkipId);
         b.HasOne(x => x.Portfoy).WithMany(x => x.Projeler).HasForeignKey(x => x.PortfoyId);
         b.HasOne(x => x.Sahibi).WithMany().HasForeignKey(x => x.SahibiId);
     }
@@ -82,7 +106,7 @@ internal sealed class ProjeUyesiYapilandirma : IEntityTypeConfiguration<ProjeUye
     {
         b.HasOne(x => x.Proje).WithMany(x => x.Uyeler).HasForeignKey(x => x.ProjeId);
         b.HasOne(x => x.Kullanici).WithMany().HasForeignKey(x => x.KullaniciId);
-        b.HasIndex(x => new { x.ProjeId, x.KullaniciId }).IsUnique().HasFilter("[SilindiMi] = 0");
+        b.HasIndex(x => new { x.ProjeId, x.KullaniciId }).IsUnique().HasFilter(EkipUyeligiYapilandirma.Silinmemis);
     }
 }
 
@@ -146,6 +170,7 @@ internal sealed class EtiketYapilandirma : IEntityTypeConfiguration<Etiket>
     {
         b.Property(x => x.Ad).HasMaxLength(50).IsRequired();
         b.Property(x => x.Renk).HasMaxLength(20);
+        b.HasOne<Ekip>().WithMany().HasForeignKey(x => x.EkipId);
     }
 }
 

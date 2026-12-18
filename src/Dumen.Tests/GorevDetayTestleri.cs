@@ -126,4 +126,30 @@ public class GorevDetayTestleri
         liste.Single().Gorev.Baslik.ShouldBe("Benim");
         liste.Single().Gorev.ProjeAdi.ShouldBe("Test");
     }
+
+    [Fact]
+    public async Task Tarihler_birlikte_degisir_ters_tarih_reddedilir()
+    {
+        var (gorevler, detay, projeId, _) = await HazirlaAsync();
+        var a = await GorevEkle(gorevler, projeId, "A");
+
+        await detay.TarihleriAyarlaAsync(a, new DateTime(2027, 1, 5, 14, 0, 0), new DateTime(2027, 1, 9));
+        var g = (await gorevler.GetirAsync(a))!;
+        g.BaslangicTarihi.ShouldBe(new DateTime(2027, 1, 5));
+        g.BitisTarihi.ShouldBe(new DateTime(2027, 1, 9));
+
+        await Should.ThrowAsync<ArgumentException>(() => detay.TarihleriAyarlaAsync(a, new DateTime(2027, 1, 9), new DateTime(2027, 1, 5)));
+    }
+
+    [Fact]
+    public async Task Kilometre_tasi_eklenir_tarihe_gore_listelenir_ve_silinir()
+    {
+        var (_, detay, projeId, _) = await HazirlaAsync();
+        await detay.KilometretasiEkleAsync(projeId, "Teslim", new DateTime(2027, 2, 1));
+        var ara = await detay.KilometretasiEkleAsync(projeId, "Ara sunum", new DateTime(2027, 1, 10));
+
+        (await detay.KilometretaslariAsync(projeId)).Select(k => k.Ad).ShouldBe(["Ara sunum", "Teslim"]);
+        await detay.KilometretasiSilAsync(ara);
+        (await detay.KilometretaslariAsync(projeId)).Single().Ad.ShouldBe("Teslim");
+    }
 }

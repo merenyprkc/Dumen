@@ -45,6 +45,11 @@ public interface IGorevDetayServisi
     Task AtaAsync(int gorevId, int? kullaniciId, CancellationToken ct = default);
     Task OncelikAyarlaAsync(int gorevId, Oncelik oncelik, CancellationToken ct = default);
     Task SonTarihAyarlaAsync(int gorevId, DateTime? tarih, CancellationToken ct = default);
+    /// <summary>Zaman çizelgesinde sürükleme: başlangıç ve bitişi birlikte değiştirir.</summary>
+    Task TarihleriAyarlaAsync(int gorevId, DateTime? baslangic, DateTime? bitis, CancellationToken ct = default);
+    Task<IReadOnlyList<KilometretasiDto>> KilometretaslariAsync(int projeId, CancellationToken ct = default);
+    Task<int> KilometretasiEkleAsync(int projeId, string ad, DateTime tarih, CancellationToken ct = default);
+    Task KilometretasiSilAsync(int id, CancellationToken ct = default);
     /// <summary>Görevin kopyasını (alt maddeleri ve etiketleriyle) aynı sütuna ekler, yeni görevin Id'sini döner.</summary>
     Task<int> KopyalaAsync(int gorevId, CancellationToken ct = default);
     /// <summary>Silinen görevi geri getirir ("Geri al").</summary>

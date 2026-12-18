@@ -36,6 +36,11 @@ public sealed class ProjeDetayModulu : XtraUserControl, IYenilenebilir
     private readonly SecimCipi _cipFiltre = new("Filtrele  ▾");
     private readonly Panel _pano = new() { Dock = DockStyle.Fill, AutoScroll = true, BackColor = Marka.Zemin };
     private readonly List<KanbanSutunu> _sutunlar = [];
+    private readonly ZamanCizelgesi _gantt = new() { Dock = DockStyle.Fill, Visible = false };
+    private readonly FiltreSeridi _gorunum = new();
+    private IReadOnlyList<KilometretasiDto> _taslar = [];
+
+    private enum Gorunum { Pano, Zaman }
 
     private ProjeOzetDto? _proje;
     private IReadOnlyList<DurumDto> _durumlar = [];
@@ -112,14 +117,28 @@ public sealed class ProjeDetayModulu : XtraUserControl, IYenilenebilir
         _cipFiltre.Location = new Point(Benim ? 284 : _cipBenim.Right + 8, 113);
         _cipFiltre.Tiklandi += FiltreMenusu;
 
-        _ust.Controls.AddRange([geri, _lblBaslik, _lblBilgi, _btnGorev, _btnAyarlar, _txtAra, _cipBenim, _cipFiltre]);
+        _gorunum.Ekle("Pano", Gorunum.Pano);
+        _gorunum.Ekle("Zaman çizelgesi", Gorunum.Zaman);
+        _gorunum.Visible = !Benim;
+        _gorunum.Secildi += g =>
+        {
+            var zaman = (Gorunum)g == Gorunum.Zaman;
+            _gantt.Visible = zaman;
+            _pano.Visible = !zaman;
+            if (zaman) _gantt.Focus();
+        };
+        GanttKur();
+
+        _ust.Controls.AddRange([geri, _lblBaslik, _lblBilgi, _btnGorev, _btnAyarlar, _txtAra, _cipBenim, _cipFiltre, _gorunum]);
         _ust.Layout += (_, _) =>
         {
             _btnGorev.Location = new Point(_ust.Width - 32 - _btnGorev.Width, 40);
+            _gorunum.Location = new Point(_ust.Width - 32 - _gorunum.Width, 113);
             _btnAyarlar.Location = new Point((_btnGorev.Visible ? _btnGorev.Left : _ust.Width - 32) - 10 - _btnAyarlar.Width, 40);
         };
 
         _pano.Layout += (_, _) => SutunlariYerlestir();
+        Controls.Add(_gantt);
         Controls.Add(_pano);
         Controls.Add(_ust);
     }
@@ -167,6 +186,7 @@ public sealed class ProjeDetayModulu : XtraUserControl, IYenilenebilir
             _proje = (await _projeler.ListeleAsync(arsivDahil: true)).FirstOrDefault(p => p.Id == ProjeId);
             if (_proje is null) { (FindForm() as AnaForm)?.Ac("projeler"); return; }
             var durumlar = await _detay.DurumlariGetirAsync(ProjeId);
+            _taslar = await _detay.KilometretaslariAsync(ProjeId);
             _kartlar = await _detay.PanoGetirAsync(ProjeId);
             if (_uyeler.Count == 0) _uyeler = await _projeler.UyeleriGetirAsync(ProjeId);
 
@@ -278,6 +298,7 @@ public sealed class ProjeDetayModulu : XtraUserControl, IYenilenebilir
         _cipFiltre.Secili = filtreSayisi > 0;
         var filtreVar = filtreSayisi > 0 || _cipBenim.Secili || aranan.Length > 0;
 
+        if (!Benim) _gantt.Ayarla(gorunen.Select(k => k.Gorev), _taslar, _durumlar, Duzenler);
         foreach (var sutun in _sutunlar)
         {
             var hepsi = _kartlar.Count(k => SutunId(k.Gorev) == sutun.Durum.Id);
@@ -302,6 +323,49 @@ public sealed class ProjeDetayModulu : XtraUserControl, IYenilenebilir
     /// <summary>Sürüklemede sütundaki yeri bulmak için: filtre uygulanmamış sıralı Id listesi.</summary>
     private List<int> SutundakiIdler(int durumId, int haric) =>
         _kartlar.Where(k => SutunId(k.Gorev) == durumId && k.Gorev.Id != haric).Select(k => k.Gorev.Id).ToList();
+
+    // ---------- Zaman çizelgesi ----------
+
+    private void GanttKur()
+    {
+        _gantt.GorevAcildi += GorevAc;
+        _gantt.GorevSagTiklandi += (g, konum) =>
+        {
+            if (_kartlar.FirstOrDefault(k => k.Gorev.Id == g.Id) is { } k) SagTikMenusu(k, _gantt, konum);
+        };
+        _gantt.TarihDegisti += async (g, bas, bit) =>
+        {
+            var eskiBas = g.BaslangicTarihi;
+            var eskiBit = g.BitisTarihi;
+            var aralik = bas == bit ? bas?.ToString("d MMMM", Tr) : $"{bas?.ToString("d MMM", Tr)} – {bit?.ToString("d MMM", Tr)}";
+            await AlanAsync(() => _detay.TarihleriAyarlaAsync(g.Id, bas, bit), $"\"{g.Baslik}\": {aralik}",
+                () => _detay.TarihleriAyarlaAsync(g.Id, eskiBas, eskiBit));
+        };
+        _gantt.KilometretasiIstendi += async tarih =>
+        {
+            var ad = XtraInputBox.Show(Pencere, $"{tarih.ToString("d MMMM yyyy", Tr)} için kilometre taşının adı:", "Kilometre taşı ekle", "");
+            if (string.IsNullOrWhiteSpace(ad)) return;
+            await Islem(async () =>
+            {
+                var id = await _detay.KilometretasiEkleAsync(ProjeId, ad, tarih);
+                return ($"\"{ad.Trim()}\" kilometre taşı eklendi.", () => _detay.KilometretasiSilAsync(id));
+            });
+        };
+        _gantt.KilometretasiSagTiklandi += (t, konum) =>
+        {
+            var menu = new ContextMenuStrip { Font = Marka.Yazi(10f) };
+            menu.Items.Add(new ToolStripLabel($"{t.Ad} · {t.Tarih.ToString("d MMMM", Tr)}") { ForeColor = Marka.SoluMetin });
+            menu.Items.Add(new ToolStripSeparator());
+            var sil = new ToolStripMenuItem("Kilometre taşını sil", null, async (_, _) =>
+                await Islem(async () =>
+                {
+                    await _detay.KilometretasiSilAsync(t.Id);
+                    return ($"\"{t.Ad}\" silindi.", async () => { await _detay.KilometretasiEkleAsync(ProjeId, t.Ad, t.Tarih); });
+                })) { ForeColor = Marka.Bordo, Enabled = Duzenler };
+            menu.Items.Add(sil);
+            menu.Show(_gantt, konum);
+        };
+    }
 
     // ---------- İşlemler ----------
 

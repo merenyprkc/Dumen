@@ -117,6 +117,40 @@ public sealed class GorevDetayServisi(IDbContextFactory<DumenDbContext> fabrika,
             g.BitisTarihi = tarih?.Date;
         }, ct);
 
+    public Task TarihleriAyarlaAsync(int gorevId, DateTime? baslangic, DateTime? bitis, CancellationToken ct = default) =>
+        Guncelle(gorevId, g =>
+        {
+            if (baslangic?.Date > bitis?.Date) throw new ArgumentException("Bitiş tarihi başlangıçtan önce olamaz.");
+            g.BaslangicTarihi = baslangic?.Date;
+            g.BitisTarihi = bitis?.Date;
+        }, ct);
+
+    public async Task<IReadOnlyList<KilometretasiDto>> KilometretaslariAsync(int projeId, CancellationToken ct = default)
+    {
+        await using var db = await fabrika.CreateDbContextAsync(ct);
+        return await db.Kilometretaslari.AsNoTracking().Where(k => k.ProjeId == projeId).OrderBy(k => k.Tarih)
+            .Select(k => new KilometretasiDto(k.Id, k.Ad, k.Tarih, k.TamamlandiMi)).ToListAsync(ct);
+    }
+
+    public async Task<int> KilometretasiEkleAsync(int projeId, string ad, DateTime tarih, CancellationToken ct = default)
+    {
+        oturum.YetkiGerekli(Yetkiler.GorevDuzenle);
+        if (string.IsNullOrWhiteSpace(ad)) throw new ArgumentException("Kilometre taşının adı boş olamaz.");
+        await using var db = await fabrika.CreateDbContextAsync(ct);
+        var k = new Kilometretasi { ProjeId = projeId, Ad = ad.Trim(), Tarih = tarih.Date };
+        db.Kilometretaslari.Add(k);
+        await db.SaveChangesAsync(ct);
+        return k.Id;
+    }
+
+    public async Task KilometretasiSilAsync(int id, CancellationToken ct = default)
+    {
+        oturum.YetkiGerekli(Yetkiler.GorevDuzenle);
+        await using var db = await fabrika.CreateDbContextAsync(ct);
+        db.Kilometretaslari.Remove(await db.Kilometretaslari.SingleAsync(k => k.Id == id, ct));
+        await db.SaveChangesAsync(ct);
+    }
+
     public async Task<int> KopyalaAsync(int gorevId, CancellationToken ct = default)
     {
         oturum.YetkiGerekli(Yetkiler.GorevDuzenle);

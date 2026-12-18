@@ -9,6 +9,9 @@ public sealed record DurumDto(int Id, string Ad, int Sira, bool KapanisMi);
 public sealed record KanbanGorevDto(
     GorevOzetDto Gorev, int MaddeSayisi, int TamamlananMadde, int YorumSayisi, IReadOnlyList<string> Etiketler);
 
+/// <summary>Zaman çizelgesindeki kilometre taşı.</summary>
+public sealed record KilometretasiDto(int Id, string Ad, DateTime Tarih, bool TamamlandiMi);
+
 public sealed record KontrolMaddesiDto(int Id, string Metin, bool TamamlandiMi);
 
 public sealed record YorumDto(int Id, string Yazar, string Icerik, DateTime Tarih, bool BenimMi, bool AiMi);

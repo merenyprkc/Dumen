@@ -173,8 +173,7 @@ public partial class AnaForm : XtraForm
     /// <summary>Eski modüllerin kullandığı ad; ekranı menüdeki karşılığıyla açar.</summary>
     public void ModulAc<T>(string baslik) where T : Control
     {
-        var anahtar = typeof(T) == typeof(ProjeListesiModulu) ? "projeler"
-            : typeof(T) == typeof(AnaSayfaModulu) ? "gorevler" : "pano";
+        var anahtar = typeof(T) == typeof(ProjeListesiModulu) ? "projeler" : "pano";
         Ac(anahtar);
     }
 

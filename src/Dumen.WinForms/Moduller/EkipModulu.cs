@@ -67,7 +67,10 @@ public sealed class EkipModulu : XtraUserControl, IYenilenebilir
         _sekmeler.Location = new Point(32, 106);
         _sekmeler.Secildi += d => { _sekme = (Sekme)d; Diz(); };
 
-        _ust.Controls.AddRange([_lblAd, _lblAlt, _kodKarti, _sekmeler]);
+        var ayril = Dugme.Baglanti("Ekipten ayrıl", Marka.Bordo, async () => await AyrilAsync(), altiCizili: false);
+        ayril.Appearance.Font = Marka.Kalin(9.5f);
+        _ust.Controls.AddRange([_lblAd, _lblAlt, _kodKarti, _sekmeler, ayril]);
+        _ust.Resize += (_, _) => ayril.Location = new Point(_ust.Width - 32 - TextRenderer.MeasureText(ayril.Text, ayril.Appearance.Font).Width, 116);
         _ust.Resize += (_, _) => _kodKarti.Location = new Point(_ust.Width - _kodKarti.Width - 32, 20);
         _liste.Resize += (_, _) => SatirGenisligi();
         Controls.Add(_liste);
@@ -283,6 +286,23 @@ public sealed class EkipModulu : XtraUserControl, IYenilenebilir
             await islem();
             if (FindForm() is { } f) Bildirim.Goster(f, bildirim);
             Yenile();
+        }
+        catch (Exception ex)
+        {
+            Program.HataGoster(ex);
+        }
+    }
+
+    private async Task AyrilAsync()
+    {
+        var ben = _veri?.Uyeler.FirstOrDefault(u => u.BenMiyim);
+        if (ben is null) return;
+        if (XtraMessageBox.Show(this, $"\"{_veri!.Ad}\" ekibinden ayrılmak istediğine emin misin? Tekrar katılmak için davet kodu ve onay gerekir.",
+                "Ekipten ayrıl", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+        try
+        {
+            await _ekip.UyeyiCikarAsync(ben.UyelikId);
+            if (FindForm() is AnaForm ana) ana.EkiptenAyrildi();
         }
         catch (Exception ex)
         {

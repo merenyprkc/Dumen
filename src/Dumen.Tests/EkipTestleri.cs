@@ -206,4 +206,46 @@ public class EkipTestleri
         var uyeler = (await t.Ekip.GetirAsync()).Uyeler;
         uyeler.Select(u => u.RolAdi).ShouldBe(["Yönetici", "Ekip Lideri", "Üye"]);
     }
+
+    [Fact]
+    public async Task Birden_fazla_ekipte_olunur_ve_ekipler_arasinda_gecilir()
+    {
+        var t = await TestOrtami.HazirlaAsync();
+        var ilk = t.Oturum.EkipId!.Value;
+        await t.KisiEkleAsync("aaa", "Aaa Üye");
+        var ikinci = await t.Ekip.KurAsync("İkinci ekip");
+        t.Oturum.EkipId.ShouldBe(ikinci);
+        t.Oturum.RolAdi.ShouldBe("Yönetici");
+        (await t.Ekip.EkiplerimAsync()).Count.ShouldBe(2);
+
+        // Başka bir kişinin kurduğu iki ekibe istek: ikisi de bekler
+        await t.GirisAsync("aaa");
+        await t.Ekip.KurAsync("A ekibi");
+        var kod1 = (await t.Ekip.GetirAsync()).DavetKodu;
+        await t.Ekip.KurAsync("B ekibi");
+        var kod2 = (await t.Ekip.GetirAsync()).DavetKodu;
+        await t.GirisAsync("ben");
+        await t.Ekip.KatilAsync(kod1);
+        await t.Ekip.KatilAsync(kod2);
+        (await t.Ekip.BekleyenIsteklerimAsync()).Select(b => b.EkipAdi).ShouldBe(["A ekibi", "B ekibi"]);
+
+        // Geçişte o ekibin rolü yüklenir; projeler ekibe göre ayrılır
+        await t.Ekip.EkibeGecAsync(ilk);
+        t.Oturum.EkipAdi.ShouldBe("Test ekibi");
+        (await t.Ekip.EkiplerimAsync()).Select(e => e.Ad).ShouldBe(["İkinci ekip", "Test ekibi"]);
+    }
+
+    [Fact]
+    public async Task Ekipten_ayrilinca_diger_ekibe_gecilir()
+    {
+        var t = await TestOrtami.HazirlaAsync();
+        var ilk = t.Oturum.EkipId!.Value;
+        await t.KisiEkleAsync("aaa", "Aaa Üye", "Yönetici");
+        await t.Ekip.KurAsync("İkinci ekip");
+        await t.Ekip.EkibeGecAsync(ilk);
+        var ben = (await t.Ekip.GetirAsync()).Uyeler.Single(u => u.BenMiyim);
+        await t.Ekip.UyeyiCikarAsync(ben.UyelikId);
+        t.Oturum.EkipAdi.ShouldBe("İkinci ekip");
+        (await t.Ekip.EkiplerimAsync()).Count.ShouldBe(1);
+    }
 }

@@ -61,6 +61,8 @@ public partial class AnaForm : XtraForm
         _ust.AyarlarTiklandi += AyarlariAc;
         _ust.ZilTiklandi += () => Ac("gorevler");
         _ust.AvatarTiklandi += AvatarMenusu;
+        _ust.EkipTiklandi += EkipMenusu;
+        _ust.EkipAdi = _oturum.EkipAdi ?? "";
 
         Controls.Add(_icerik);
         Controls.Add(_menu);
@@ -226,10 +228,6 @@ public partial class AnaForm : XtraForm
         menu.Items.Add(new ToolStripLabel(_oturum.AdSoyad) { Font = Marka.Kalin(10f), ForeColor = Marka.Metin });
         menu.Items.Add(new ToolStripLabel($"{_oturum.EkipAdi} · {_oturum.RolAdi}") { Font = Marka.Yazi(9f), ForeColor = Marka.SoluMetin });
         menu.Items.Add(new ToolStripSeparator());
-        var ekipler = new ToolStripMenuItem("Ekip değiştir");
-        ekipler.DropDownItems.Add("Yükleniyor...");
-        ekipler.DropDownOpening += async (_, _) => await EkipMenusunuDoldur(ekipler);
-        menu.Items.Add(ekipler);
         menu.Items.Add("Ayarlar", null, (_, _) => AyarlariAc());
         menu.Items.Add("Şifremi değiştir", null, (_, _) =>
         {
@@ -245,17 +243,26 @@ public partial class AnaForm : XtraForm
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public bool YenidenAc { get; private set; }
 
-    private async Task EkipMenusunuDoldur(ToolStripMenuItem kok)
+    /// <summary>Üstteki ekip düğmesinin menüsü: ekiplerim (rolleriyle), bekleyen isteklerim, yeni ekip kur, koda katıl.</summary>
+    private async void EkipMenusu()
     {
         var servis = _servisler.GetRequiredService<IEkipServisi>();
-        IReadOnlyList<EkipSecenekDto> liste;
-        try { liste = await servis.EkiplerimAsync(); }
-        catch (Exception ex) { Program.HataGoster(ex); return; }
-        kok.DropDownItems.Clear();
-        foreach (var e in liste)
+        IReadOnlyList<EkipSecenekDto> ekipler;
+        IReadOnlyList<BekleyenIstekDto> bekleyenler;
+        try
         {
-            var oge = new ToolStripMenuItem($"{e.Ad}  ·  {e.RolAdi}") { Checked = e.Id == _oturum.EkipId };
-            if (e.Id != _oturum.EkipId)
+            ekipler = await servis.EkiplerimAsync();
+            bekleyenler = await servis.BekleyenIsteklerimAsync();
+        }
+        catch (Exception ex) { Program.HataGoster(ex); return; }
+
+        var menu = new ContextMenuStrip { Font = Marka.Yazi(10f) };
+        menu.Items.Add(new ToolStripLabel("EKİPLERİM") { Font = Marka.Kalin(8.5f), ForeColor = Marka.SoluMetin });
+        foreach (var e in ekipler)
+        {
+            var oge = new ToolStripMenuItem(e.Ad) { Checked = e.Id == _oturum.EkipId, ShortcutKeyDisplayString = e.RolAdi, ShowShortcutKeys = true };
+            if (e.Id == _oturum.EkipId) oge.Font = Marka.Kalin(10f);
+            else
                 oge.Click += async (_, _) =>
                 {
                     try
@@ -266,19 +273,51 @@ public partial class AnaForm : XtraForm
                     }
                     catch (Exception ex) { Program.HataGoster(ex); }
                 };
-            kok.DropDownItems.Add(oge);
+            menu.Items.Add(oge);
         }
-        kok.DropDownItems.Add(new ToolStripSeparator());
-        kok.DropDownItems.Add("Yeni ekip kur ya da koda katıl...", null, (_, _) =>
+        if (bekleyenler.Count > 0)
         {
-            var onceki = _oturum.EkipId;
-            using var f = ActivatorUtilities.CreateInstance<EkipBaslangicFormu>(_servisler, false);
-            if (f.ShowDialog(this) == DialogResult.OK && _oturum.EkipId != onceki)
+            menu.Items.Add(new ToolStripSeparator());
+            menu.Items.Add(new ToolStripLabel("ONAY BEKLEYEN İSTEKLERİM") { Font = Marka.Kalin(8.5f), ForeColor = Marka.SoluMetin });
+            foreach (var b in bekleyenler)
             {
-                YenidenAc = true;
-                Close();
+                var oge = new ToolStripMenuItem(b.EkipAdi) { ShortcutKeyDisplayString = "bekliyor", ShowShortcutKeys = true, ForeColor = Marka.SoluMetin };
+                oge.DropDownItems.Add("İsteği geri çek", null, async (_, _) =>
+                {
+                    try
+                    {
+                        await servis.IstegiGeriCekAsync(b.UyelikId);
+                        Bildirim.Goster(this, $"\"{b.EkipAdi}\" ekibine gönderdiğin istek geri çekildi.");
+                    }
+                    catch (Exception ex) { Program.HataGoster(ex); }
+                });
+                menu.Items.Add(oge);
             }
-        });
+        }
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add("＋  Yeni ekip kur", null, (_, _) => EkipBaslangicAc("kur"));
+        menu.Items.Add("Koda katıl...", null, (_, _) => EkipBaslangicAc("katil"));
+        var k = _ust.EkipKontrolu;
+        menu.Show(k, new Point(0, k.Height + 6));
+    }
+
+    private void EkipBaslangicAc(string adim)
+    {
+        var onceki = _oturum.EkipId;
+        using var f = ActivatorUtilities.CreateInstance<EkipBaslangicFormu>(_servisler, false);
+        f.Adim = adim;
+        if (f.ShowDialog(this) == DialogResult.OK && _oturum.EkipId != onceki)
+        {
+            YenidenAc = true;
+            Close();
+        }
+    }
+
+    /// <summary>Ekip ekranından "Ekipten ayrıl" sonrası: kalan ekiplerden birine (yoksa başlangıç ekranına) geçilir.</summary>
+    public void EkiptenAyrildi()
+    {
+        YenidenAc = true;
+        Close();
     }
 
     /// <summary>Kısa "Yeni görev" penceresini açar (Ctrl+N ile aynı).</summary>

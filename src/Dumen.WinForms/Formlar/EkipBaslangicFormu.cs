@@ -25,6 +25,10 @@ public sealed class EkipBaslangicFormu : XtraForm
     private readonly List<RolTaslakDto> _roller = [.. EkipServisi.VarsayilanTaslaklar()];
     private BekleyenIstekDto? _bekleyen;
 
+    /// <summary>Ekip menüsünden açılınca doğrudan gösterilecek adım: "kur" ya da "katil".</summary>
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public string? Adim { get; set; }
+
     public EkipBaslangicFormu(IEkipServisi ekip, IOturum oturum, bool ilkGiris = true)
     {
         _ekip = ekip;
@@ -52,7 +56,9 @@ public sealed class EkipBaslangicFormu : XtraForm
         {
             Program.HataGoster(ex);
         }
-        if (_bekleyen is not null) BekliyorGoster();
+        if (Adim == "kur") KurGoster();
+        else if (Adim == "katil") KatilGoster();
+        else if (_bekleyen is not null) BekliyorGoster();
         else SecimGoster();
     }
 
@@ -129,7 +135,7 @@ public sealed class EkipBaslangicFormu : XtraForm
                 }
                 else
                 {
-                    XtraMessageBox.Show(this, $"\"{ekipAdi}\" ekibine katılma isteğin gönderildi. Onaylanınca avatar menüsündeki \"Ekip değiştir\" ile geçebilirsin.",
+                    XtraMessageBox.Show(this, $"\"{ekipAdi}\" ekibine katılma isteğin gönderildi. Onaylanınca üstteki ekip menüsünden o ekibe geçebilirsin.",
                         "İstek gönderildi", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     Bitir(DialogResult.Cancel)();
                 }
@@ -147,7 +153,7 @@ public sealed class EkipBaslangicFormu : XtraForm
                 if (!gonder.IsDisposed) gonder.Enabled = true;
             }
         };
-        var geri = GeriBaglantisi(300);
+        var geri = Adim is null ? GeriBaglantisi(300) : VazgecBaglantisi(300);
         Yenile(350, baslik, alt, kod, hata, gonder, geri);
         AcceptButton = gonder;
         kod.Focus();
@@ -264,7 +270,7 @@ public sealed class EkipBaslangicFormu : XtraForm
             catch (Exception ex) { Program.HataGoster(ex); }
             finally { if (!kur.IsDisposed) kur.Enabled = true; }
         };
-        var geri = GeriBaglantisi(576);
+        var geri = Adim is null ? GeriBaglantisi(576) : VazgecBaglantisi(576);
         Yenile(620, baslik, adEtiket, ad, rolEtiket, rolAciklama, liste, ekle, hata, kur, geri);
         AcceptButton = kur;
         ad.Focus();
@@ -305,6 +311,13 @@ public sealed class EkipBaslangicFormu : XtraForm
         DialogResult = sonuc;
         Close();
     };
+
+    private LabelControl VazgecBaglantisi(int y)
+    {
+        var l = Dugme.Baglanti("Vazgeç", Marka.SoluMetin, Bitir(DialogResult.Cancel), altiCizili: false);
+        l.Location = new Point((_kart.Width - TextRenderer.MeasureText(l.Text, l.Appearance.Font).Width) / 2, y);
+        return l;
+    }
 
     private LabelControl GeriBaglantisi(int y)
     {

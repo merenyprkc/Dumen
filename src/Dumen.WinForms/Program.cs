@@ -70,6 +70,12 @@ internal static class Program
             bool yeniden;
             do
             {
+                if (host.Services.GetRequiredService<IOturum>().EkipId is null)
+                {
+                    // Son ekibinden ayrıldı: yeniden ekip kur / koda katıl
+                    using var ekip = ActivatorUtilities.CreateInstance<EkipBaslangicFormu>(host.Services, true);
+                    if (ekip.ShowDialog() != DialogResult.OK) return;
+                }
                 var ana = ActivatorUtilities.CreateInstance<AnaForm>(host.Services);
                 WinApp.Run(ana);
                 yeniden = ana.YenidenAc;

@@ -23,6 +23,8 @@ public interface IEkipServisi
     /// <summary>Davet koduyla katılma isteği gönderir; onaylanana kadar ekip açılmaz. Ekibin adını döner.</summary>
     Task<string> KatilAsync(string davetKodu, CancellationToken ct = default);
     Task<BekleyenIstekDto?> BekleyenIstegimAsync(CancellationToken ct = default);
+    /// <summary>Kullanıcının onay bekleyen bütün katılma istekleri (birden çok ekibe istek gönderilebilir).</summary>
+    Task<IReadOnlyList<BekleyenIstekDto>> BekleyenIsteklerimAsync(CancellationToken ct = default);
     Task IstegiGeriCekAsync(int uyelikId, CancellationToken ct = default);
     Task<IReadOnlyList<EkipSecenekDto>> EkiplerimAsync(CancellationToken ct = default);
     /// <summary>Oturumu verilen ekibe geçirir (yetkiler ve kapsam yeniden yüklenir).</summary>

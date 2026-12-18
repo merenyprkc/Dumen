@@ -93,6 +93,17 @@ public sealed class EkipServisi(IDbContextFactory<DumenDbContext> fabrika, Masau
             .FirstOrDefaultAsync(ct);
     }
 
+    public async Task<IReadOnlyList<BekleyenIstekDto>> BekleyenIsteklerimAsync(CancellationToken ct = default)
+    {
+        var ben = Ben;
+        await using var db = await fabrika.CreateDbContextAsync(ct);
+        return await db.EkipUyelikleri.AsNoTracking()
+            .Where(u => u.KullaniciId == ben && u.Durum == UyelikDurumu.Bekliyor)
+            .OrderBy(u => u.Ekip.Ad)
+            .Select(u => new BekleyenIstekDto(u.Id, u.Ekip.Ad, u.GuncellemeTarihi ?? u.OlusturmaTarihi))
+            .ToListAsync(ct);
+    }
+
     public async Task IstegiGeriCekAsync(int uyelikId, CancellationToken ct = default)
     {
         var ben = Ben;

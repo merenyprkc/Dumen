@@ -95,6 +95,7 @@ public sealed class AyarlarFormu : XtraForm
         if (_yukleniyor || _cmbTema.SelectedIndex < 0) return;
         var anahtar = Temalar.Liste[_cmbTema.SelectedIndex].Anahtar;
         Temalar.Uygula(anahtar);
+        BackColor = Marka.Zemin;
         try
         {
             await _ayar.TemaKaydetAsync(anahtar);

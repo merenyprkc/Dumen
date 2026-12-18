@@ -3,25 +3,60 @@ namespace Dumen.WinForms;
 /// <summary>Dümen renk paleti ve ortak yazı tipleri.</summary>
 internal static class Marka
 {
-    public const string YesilHex = "#607456", KremHex = "#EEE0CC", KiremitHex = "#BA6A4C", BordoHex = "#7B2525";
+    /// <summary>Bir temanın bütün renkleri. Ekranlar renkleri her zaman <see cref="Marka"/> üzerinden okur.</summary>
+    public sealed record Palet(
+        string Yesil, string Krem, string Kiremit, string Bordo, string Metin, string SoluMetin,
+        string Zemin, string KremAcik, string Kenar, string YesilAcik, string BordoAcik, string KiremitAcik, string BarZemin,
+        bool Koyu = false);
 
-    public static readonly Color Yesil = ColorTranslator.FromHtml(YesilHex);
-    public static readonly Color Krem = ColorTranslator.FromHtml(KremHex);
-    public static readonly Color Kiremit = ColorTranslator.FromHtml(KiremitHex);
-    public static readonly Color Bordo = ColorTranslator.FromHtml(BordoHex);
+    public static readonly Palet DumenPaleti = new(
+        Yesil: "#607456", Krem: "#EEE0CC", Kiremit: "#BA6A4C", Bordo: "#7B2525", Metin: "#2E2A24", SoluMetin: "#7A6F60",
+        Zemin: "#EFE3D1", KremAcik: "#FBF6EE", Kenar: "#E3D3BC", YesilAcik: "#DCE3D3", BordoAcik: "#F3DCD6", KiremitAcik: "#F4E0D6",
+        BarZemin: "#EADCC6");
 
-    /// <summary>Krem zemin üstündeki yazılar için koyu kahve (saf siyah değil).</summary>
-    public static readonly Color Metin = ColorTranslator.FromHtml("#2E2A24");
-    public static readonly Color SoluMetin = ColorTranslator.FromHtml("#7A6F60");
+    public static readonly Palet AcikPalet = new(
+        Yesil: "#4F7A5A", Krem: "#ECEEEA", Kiremit: "#C0643F", Bordo: "#A12C2C", Metin: "#1F2328", SoluMetin: "#666D75",
+        Zemin: "#F3F4F1", KremAcik: "#FFFFFF", Kenar: "#DFE1DC", YesilAcik: "#E1ECE3", BordoAcik: "#F7E1E1", KiremitAcik: "#F8E7DF",
+        BarZemin: "#E9EBE6");
+
+    public static readonly Palet KoyuPalet = new(
+        Yesil: "#7E9B70", Krem: "#2C2D29", Kiremit: "#D98A6B", Bordo: "#E58479", Metin: "#ECE6DC", SoluMetin: "#A59E92",
+        Zemin: "#1D1E1B", KremAcik: "#282925", Kenar: "#3B3C37", YesilAcik: "#34402F", BordoAcik: "#4B2B28", KiremitAcik: "#4A3429",
+        BarZemin: "#33342F", Koyu: true);
+
+    private static Palet _p = DumenPaleti;
+    private static Color R(string hex) => ColorTranslator.FromHtml(hex);
+
+    /// <summary>Etkin palet. Değişince açık pencereler yeniden kurulmalıdır.</summary>
+    public static Palet Etkin
+    {
+        get => _p;
+        set
+        {
+            _p = value;
+            (Yesil, Krem, Kiremit, Bordo, Metin, SoluMetin) = (R(value.Yesil), R(value.Krem), R(value.Kiremit), R(value.Bordo), R(value.Metin), R(value.SoluMetin));
+            (Zemin, KremAcik, Kenar, YesilAcik, BordoAcik, KiremitAcik, BarZemin) =
+                (R(value.Zemin), R(value.KremAcik), R(value.Kenar), R(value.YesilAcik), R(value.BordoAcik), R(value.KiremitAcik), R(value.BarZemin));
+        }
+    }
+
+    public static Color Yesil { get; private set; } = R(DumenPaleti.Yesil);
+    public static Color Krem { get; private set; } = R(DumenPaleti.Krem);
+    public static Color Kiremit { get; private set; } = R(DumenPaleti.Kiremit);
+    public static Color Bordo { get; private set; } = R(DumenPaleti.Bordo);
+
+    /// <summary>Zemin üstündeki yazılar (saf siyah değil) ve soluk yazılar.</summary>
+    public static Color Metin { get; private set; } = R(DumenPaleti.Metin);
+    public static Color SoluMetin { get; private set; } = R(DumenPaleti.SoluMetin);
 
     /// <summary>Pencere zemini, kart zemini, kart kenarı ve seçili menü zemini.</summary>
-    public static readonly Color Zemin = ColorTranslator.FromHtml("#EFE3D1");
-    public static readonly Color KremAcik = ColorTranslator.FromHtml("#FBF6EE");
-    public static readonly Color Kenar = ColorTranslator.FromHtml("#E3D3BC");
-    public static readonly Color YesilAcik = ColorTranslator.FromHtml("#DCE3D3");
-    public static readonly Color BordoAcik = ColorTranslator.FromHtml("#F3DCD6");
-    public static readonly Color KiremitAcik = ColorTranslator.FromHtml("#F4E0D6");
-    public static readonly Color BarZemin = ColorTranslator.FromHtml("#EADCC6");
+    public static Color Zemin { get; private set; } = R(DumenPaleti.Zemin);
+    public static Color KremAcik { get; private set; } = R(DumenPaleti.KremAcik);
+    public static Color Kenar { get; private set; } = R(DumenPaleti.Kenar);
+    public static Color YesilAcik { get; private set; } = R(DumenPaleti.YesilAcik);
+    public static Color BordoAcik { get; private set; } = R(DumenPaleti.BordoAcik);
+    public static Color KiremitAcik { get; private set; } = R(DumenPaleti.KiremitAcik);
+    public static Color BarZemin { get; private set; } = R(DumenPaleti.BarZemin);
 
     /// <summary>Gecikme ve hata vurgusu.</summary>
     public static Color Uyari => Bordo;

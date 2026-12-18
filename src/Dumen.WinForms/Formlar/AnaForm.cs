@@ -93,7 +93,8 @@ public partial class AnaForm : XtraForm
     protected override void OnShown(EventArgs e)
     {
         base.OnShown(e);
-        Ac("pano");
+        Ac(_acilisEkrani ?? "pano");
+        _acilisEkrani = null;
         _ = RozetleriGuncelleAsync();
     }
 
@@ -218,8 +219,16 @@ public partial class AnaForm : XtraForm
 
     private void AyarlariAc()
     {
-        using var ayarlar = ActivatorUtilities.CreateInstance<AyarlarFormu>(_servisler);
-        ayarlar.ShowDialog(this);
+        var tema = Temalar.Gecerli;
+        using (var ayarlar = ActivatorUtilities.CreateInstance<AyarlarFormu>(_servisler))
+            ayarlar.ShowDialog(this);
+        if (Temalar.Gecerli != tema)
+        {
+            // Ekranlar renkleri kurulurken alır: tema değişince pencere aynı ekranla yeniden açılır
+            _acilisEkrani = _menu.Secili;
+            YenidenAc = true;
+            Close();
+        }
     }
 
     private void AvatarMenusu()
@@ -238,6 +247,9 @@ public partial class AnaForm : XtraForm
         menu.Items.Add("Çıkış yap", null, (_, _) => System.Windows.Forms.Application.Restart());
         menu.Show(_ust.AvatarKontrolu, new Point(_ust.AvatarKontrolu.Width - menu.Width, _ust.AvatarKontrolu.Height + 6));
     }
+
+    /// <summary>Pencere yeniden açılınca gösterilecek menü ekranı (tema değişikliğinden sonra aynı ekrana dönmek için).</summary>
+    private static string? _acilisEkrani;
 
     /// <summary>true ise pencere kapanınca (ör. ekip değişti) ana pencere yeniden açılır.</summary>
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]

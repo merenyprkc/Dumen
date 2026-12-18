@@ -196,4 +196,14 @@ public class EkipTestleri
         EkipServisi.KoduDuzelt(" dmn 4k7p ").ShouldBe("DMN-4K7P");
         EkipServisi.KoduDuzelt("DMN-4K7P").ShouldBe("DMN-4K7P");
     }
+
+    [Fact]
+    public async Task Uyeler_role_gore_siralanir()
+    {
+        var t = await TestOrtami.HazirlaAsync();
+        await t.KisiEkleAsync("aaa", "Aaa Üye");
+        await t.KisiEkleAsync("bbb", "Bbb Lider", "Ekip Lideri", "Tasarım");
+        var uyeler = (await t.Ekip.GetirAsync()).Uyeler;
+        uyeler.Select(u => u.RolAdi).ShouldBe(["Yönetici", "Ekip Lideri", "Üye"]);
+    }
 }

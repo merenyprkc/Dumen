@@ -142,13 +142,16 @@ public sealed class EkipServisi(IDbContextFactory<DumenDbContext> fabrika, Masau
                 u.Id, u.KullaniciId, u.Kullanici.AdSoyad, u.Kullanici.Eposta, u.Durum, u.RolId,
                 RolAdi = u.Rol != null ? u.Rol.Ad : null,
                 LiderMi = u.Rol != null && u.Rol.Kapsam == RolKapsami.AltEkip,
+                // Sıralama: önce Yönetici, sonra kapsamı geniş roller, en sonda rolü olmayanlar
+                RolSirasi = u.Rol == null ? 9 : u.Rol.YoneticiRoluMu ? 0 : 1 + (int)u.Rol.Kapsam,
                 u.AltEkipId,
                 AltEkipAdi = u.AltEkip != null ? u.AltEkip.Ad : null,
                 Tarih = u.GuncellemeTarihi ?? u.OlusturmaTarihi,
             })
             .ToListAsync(ct);
 
-        var uyeler = uyelikler.Where(u => u.Durum == UyelikDurumu.Aktif).OrderBy(u => u.AdSoyad)
+        var uyeler = uyelikler.Where(u => u.Durum == UyelikDurumu.Aktif)
+            .OrderBy(u => u.RolSirasi).ThenBy(u => u.RolAdi).ThenBy(u => u.AdSoyad)
             .Select(u => new UyeDto(u.Id, u.KullaniciId, u.AdSoyad, u.Eposta, u.RolId, u.RolAdi, u.AltEkipId, u.AltEkipAdi, u.KullaniciId == ben))
             .ToList();
         var istekler = uyelikler.Where(u => u.Durum == UyelikDurumu.Bekliyor).OrderBy(u => u.Tarih)

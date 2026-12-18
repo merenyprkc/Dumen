@@ -19,6 +19,8 @@ public sealed class AyarlarFormu : XtraForm
 
     public AyarlarFormu(IAyarServisi ayar, IKimlikServisi kimlik, IOptions<AiAyarlari> ai, IOturum oturum)
     {
+
+        IconOptions.Icon = Marka.Simgesi;
         _ayar = ayar;
         _kimlik = kimlik;
 
@@ -124,6 +126,8 @@ internal sealed class SifreDegistirFormu : XtraForm
 
     public SifreDegistirFormu(IKimlikServisi kimlik)
     {
+
+        IconOptions.Icon = Marka.Simgesi;
         _kimlik = kimlik;
         Text = "Şifre değiştir";
         ClientSize = new Size(380, 250);

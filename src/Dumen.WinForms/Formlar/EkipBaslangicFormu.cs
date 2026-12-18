@@ -31,6 +31,8 @@ public sealed class EkipBaslangicFormu : XtraForm
 
     public EkipBaslangicFormu(IEkipServisi ekip, IOturum oturum, bool ilkGiris = true)
     {
+
+        IconOptions.Icon = Marka.Simgesi;
         _ekip = ekip;
         _oturum = oturum;
         _ilkGiris = ilkGiris;

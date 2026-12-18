@@ -63,6 +63,8 @@ public sealed class GorevDetayFormu : XtraForm
 
     public GorevDetayFormu(IGorevServisi gorevler, IGorevDetayServisi detay, IProjeServisi projeler, IOturum oturum, int gorevId)
     {
+
+        IconOptions.Icon = Marka.Simgesi;
         _gorevler = gorevler;
         _detay = detay;
         _projeler = projeler;

@@ -33,6 +33,8 @@ public sealed class GirisFormu : XtraForm
 
     public GirisFormu(IKimlikServisi kimlik)
     {
+
+        IconOptions.Icon = Marka.Simgesi;
         _kimlik = kimlik;
         Text = "Dümen - Giriş";
         ClientSize = new Size(640, 760);
@@ -48,7 +50,7 @@ public sealed class GirisFormu : XtraForm
         const int x = 36, w = 348;
         var y = 36;
 
-        var logo = new Logo { Size = new Size(60, 60), Location = new Point((_kart.Width - 60) / 2, y) };
+        var logo = new Logo { Size = new Size(72, 72), Location = new Point((_kart.Width - 72) / 2, y - 6) };
         y += 76;
 
         var baslik = Ortala(Yazi.Olustur("Dümen'e hoş geldin", Marka.Kalin(18f), Marka.Bordo), y);
@@ -332,9 +334,8 @@ public sealed class GirisFormu : XtraForm
 
         protected override void OnPaint(PaintEventArgs e)
         {
-            Cizim.YuvarlakDoldur(e.Graphics, new RectangleF(0, 0, Width - 1, Height - 1), 10, Marka.Yesil);
-            using var f = new Font("Segoe UI Symbol", 26f);
-            TextRenderer.DrawText(e.Graphics, "☸", f, ClientRectangle, Marka.KremAcik, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+            e.Graphics.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+            e.Graphics.DrawImage(Marka.Logo, ClientRectangle);
         }
     }
 

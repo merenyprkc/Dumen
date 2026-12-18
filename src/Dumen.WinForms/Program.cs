@@ -23,6 +23,7 @@ internal static class Program
     private static void Main()
     {
         ApplicationConfiguration.Initialize();
+        Marka.VarsayilanSimgeyiAyarla();
         WindowsFormsSettings.SetDPIAware();
         WindowsFormsSettings.DefaultFont = new Font("Segoe UI", 9);
 

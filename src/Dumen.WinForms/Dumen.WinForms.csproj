@@ -2,6 +2,7 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
+    <ApplicationIcon>Kaynaklar\Dumen.ico</ApplicationIcon>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>
     <RootNamespace>Dumen.WinForms</RootNamespace>
@@ -26,6 +27,10 @@
     <PackageReference Include="Serilog.Sinks.File" />
   </ItemGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="Kaynaklar\logo.png" LogicalName="Dumen.Logo.png" />
+    <EmbeddedResource Include="Kaynaklar\Dumen.ico" LogicalName="Dumen.Simge.ico" />
+  </ItemGroup>
   <ItemGroup>
     <None Update="appsettings.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>

@@ -29,6 +29,8 @@ public sealed class RolDuzenleFormu : XtraForm
 
     public RolDuzenleFormu(RolTaslakDto? rol = null)
     {
+
+        IconOptions.Icon = Marka.Simgesi;
         _rol = rol ?? new RolTaslakDto(0, "", RolKapsami.Kendisi, [Yetkiler.GorevDurumDegistir, Yetkiler.AiKullan]);
         Text = _rol.Id == 0 && rol is null ? "Yeni rol" : "Rolü düzenle";
         FormBorderStyle = FormBorderStyle.FixedDialog;

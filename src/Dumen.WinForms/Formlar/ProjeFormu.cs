@@ -40,6 +40,7 @@ public sealed class ProjeFormu : XtraForm
     /// <summary>Yeni proje için 0, düzenleme için projenin Id'si.</summary>
     public ProjeFormu(IProjeServisi projeler, int projeId = 0)
     {
+        IconOptions.Icon = Marka.Simgesi;
         _projeler = projeler;
         _projeId = projeId;
 

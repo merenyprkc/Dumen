@@ -93,11 +93,9 @@ internal sealed class UstCubuk : Control
         g.Clear(BackColor);
         using (var kalem = new Pen(Marka.Kenar)) g.DrawLine(kalem, 0, Height - 1, Width, Height - 1);
 
-        // Logo: yeşil yuvarlak kare içinde dümen simgesi
-        var logo = new Rectangle(16, (Height - 34) / 2, 34, 34);
-        Cizim.YuvarlakDoldur(g, logo, 8, Marka.Yesil);
-        using (var f = new Font("Segoe UI Symbol", 15f))
-            TextRenderer.DrawText(g, "☸", f, logo, Marka.KremAcik, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+        // Logo: dümen simgesi
+        g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+        g.DrawImage(Marka.Logo, new Rectangle(14, (Height - 38) / 2, 38, 38));
         using (var f = Marka.Kalin(14f))
             TextRenderer.DrawText(g, "Dümen", f, new Point(58, (Height - 26) / 2), Marka.Bordo);
     }

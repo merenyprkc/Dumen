@@ -40,6 +40,8 @@ public sealed class HizliGorevFormu : XtraForm
 
     public HizliGorevFormu(IProjeServisi projeler, IGorevServisi gorevler, IOturum oturum)
     {
+
+        IconOptions.Icon = Marka.Simgesi;
         _projeler = projeler;
         _gorevler = gorevler;
         _oturum = oturum;

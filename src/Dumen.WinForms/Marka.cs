@@ -58,6 +58,23 @@ internal static class Marka
     public static Color KiremitAcik { get; private set; } = R(DumenPaleti.KiremitAcik);
     public static Color BarZemin { get; private set; } = R(DumenPaleti.BarZemin);
 
+    private static Image? _logo;
+    private static Icon? _simge;
+
+    /// <summary>Dümen dümeni logosu (yazısız, saydam zemin).</summary>
+    public static Image Logo => _logo ??= Image.FromStream(typeof(Marka).Assembly.GetManifestResourceStream("Dumen.Logo.png")!);
+
+    /// <summary>Pencere ve görev çubuğu simgesi.</summary>
+    public static Icon Simgesi => _simge ??= new Icon(typeof(Marka).Assembly.GetManifestResourceStream("Dumen.Simge.ico")!);
+
+    /// <summary>Bütün pencerelerin varsayılan simgesini Dümen simgesi yapar (her formda ayrıca ayarlamaya gerek kalmaz).</summary>
+    public static void VarsayilanSimgeyiAyarla()
+    {
+        var alan = typeof(Form).GetField("s_defaultIcon", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)
+                   ?? typeof(Form).GetField("defaultIcon", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+        alan?.SetValue(null, Simgesi);
+    }
+
     /// <summary>Gecikme ve hata vurgusu.</summary>
     public static Color Uyari => Bordo;
 

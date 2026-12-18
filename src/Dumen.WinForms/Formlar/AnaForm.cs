@@ -27,6 +27,8 @@ public partial class AnaForm : XtraForm
 
     public AnaForm(IServiceProvider servisler, IOturum oturum)
     {
+
+        IconOptions.Icon = Marka.Simgesi;
         _servisler = servisler;
         _oturum = oturum;
         InitializeComponent();

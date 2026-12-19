@@ -1,5 +1,5 @@
 using Dumen.AI;
-using Dumen.Application.Servisler;
+using Dumen.Domain;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Options;
 
@@ -19,28 +19,18 @@ public class AsistanHataTestleri
         public void Dispose() { }
     }
 
-    private sealed class BosProje : IProjeServisi
+    private sealed class Depo : IAsistanAyarDeposu
     {
-        public Task<IReadOnlyList<Application.Dto.ProjeOzetDto>> ListeleAsync(bool a = false, CancellationToken c = default) => throw new NotImplementedException();
-        public Task<Application.Dto.ProjeDetayDto?> GetirAsync(int id, CancellationToken c = default) => throw new NotImplementedException();
-        public Task<int> KaydetAsync(Application.Dto.ProjeKaydetDto d, CancellationToken c = default) => throw new NotImplementedException();
-        public Task ArsivleAsync(int id, bool a, CancellationToken c = default) => throw new NotImplementedException();
-        public Task<Application.Dto.ProjeSecenekleri> SecenekleriGetirAsync(CancellationToken c = default) => throw new NotImplementedException();
-        public Task<IReadOnlyList<Application.Dto.ProjeUyeDto>> UyeleriGetirAsync(int p, CancellationToken c = default) => throw new NotImplementedException();
+        public AsistanAyari Getir() => new(AiSaglayiciTuru.Ollama, null, "llama3");
+        public void Kaydet(AsistanAyari ayar) { }
     }
 
-    private sealed class BosGorev : IGorevServisi
+    private static DumenAsistanIstemcisi Olustur(Exception hata)
     {
-        public Task<IReadOnlyList<Application.Dto.GorevOzetDto>> ProjeGorevleriAsync(int p, CancellationToken c = default) => throw new NotImplementedException();
-        public Task<IReadOnlyList<Application.Dto.GorevOzetDto>> BanaAtananlarAsync(bool s = true, CancellationToken c = default) => throw new NotImplementedException();
-        public Task<Application.Dto.GorevOzetDto?> GetirAsync(int id, CancellationToken c = default) => throw new NotImplementedException();
-        public Task<int> KaydetAsync(Application.Dto.GorevKaydetDto d, CancellationToken c = default) => throw new NotImplementedException();
-        public Task SilAsync(int id, CancellationToken c = default) => throw new NotImplementedException();
+        var t = TestOrtami.HazirlaAsync().GetAwaiter().GetResult();
+        return new(new HataVerenIstemci(hata), new AsistanAraclari(t.Projeler, t.Gorevler, t.Detay, t.Ekip, t.Oturum, null!),
+            new AsistanBaglami(t.Projeler, t.Gorevler, t.Ekip, t.Oturum), new Depo(), Options.Create(new AiAyarlari()));
     }
-
-    private static DumenAsistanIstemcisi Olustur(Exception hata) =>
-        new(new HataVerenIstemci(hata), new AsistanAraclari(new BosProje(), new BosGorev()), "sistem",
-            Options.Create(new AiAyarlari { Model = "llama3" }));
 
     [Fact]
     public async Task Baglanti_hatasinda_anlasilir_mesaj_doner()

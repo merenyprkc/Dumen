@@ -111,6 +111,8 @@ internal static class Program
             throw new BaglantiYokException();
         builder.Services.AddDumenAltyapi(baglanti);
         builder.Services.Configure<AiAyarlari>(builder.Configuration.GetSection(AiAyarlari.Bolum));
+        builder.Services.AddSingleton<IAsistanAyarDeposu, Arayuz.AsistanAyarDeposu>();
+        builder.Services.AddSingleton<IAsistanOnayi, Arayuz.AsistanOnayi>();
         builder.Services.AddDumenAI();
         return builder.Build();
     }

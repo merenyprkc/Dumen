@@ -14,10 +14,16 @@ public sealed class GunlukOzetServisi(
 {
     private static readonly TimeSpan ZamanAsimi = TimeSpan.FromSeconds(25);
 
+    /// <summary>Son özet: bilgiler değişmediyse pano her açıldığında yeniden istek gönderilmez.</summary>
+    private static (string Veri, string Metin)? _son;
+
     public async Task<(string Metin, bool YapayZekaMi)> OlusturAsync(PanelDto panel, CancellationToken ct = default)
     {
         var yedek = (panel.KisaOzet(), false);
         if (!ayarlar.Value.Etkin || panel.Kartlar.AcikGorev == 0) return yedek;
+
+        var veri = VeriMetni(panel);
+        if (_son is { } son && son.Veri == veri) return (son.Metin, true);
 
         try
         {
@@ -29,11 +35,13 @@ public sealed class GunlukOzetServisi(
                 new ChatMessage(ChatRole.System,
                     "Sen Dümen proje yönetim uygulamasının asistanısın. Kullanıcıya Türkçe, en fazla iki kısa cümleyle " +
                     "günlük durum özeti yaz. Yalnızca verilen bilgileri kullan, sayı veya görev uydurma. Selamlama ve liste yazma."),
-                new ChatMessage(ChatRole.User, VeriMetni(panel)),
-            ], new ChatOptions { Temperature = 0.2f }, sure.Token);
+                new ChatMessage(ChatRole.User, veri),
+            ], new ChatOptions { Temperature = 0.2f, MaxOutputTokens = 300, AdditionalProperties = new() { [YonlendirenIstemci.HafifIs] = true } }, sure.Token);
 
             var metin = cevap.Text?.Trim();
-            return string.IsNullOrWhiteSpace(metin) ? yedek : (metin, true);
+            if (string.IsNullOrWhiteSpace(metin)) return yedek;
+            _son = (veri, metin);
+            return (metin, true);
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
@@ -47,7 +55,7 @@ public sealed class GunlukOzetServisi(
         var k = p.Kartlar;
         var satirlar = new List<string>
         {
-            $"Kullanıcı: {p.AdSoyad}",
+            $"Kullanıcı: {p.AdSoyad}, bugün: {DateTime.Today:dd.MM.yyyy}",
             $"Açık görev: {k.AcikGorev}, geciken: {k.GecikenGorev}, bu hafta biten: {k.BuHaftaBiten}, aktif proje: {k.AktifProje}",
         };
         satirlar.AddRange(p.Gorevler.Take(5).Select(g =>

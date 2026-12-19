@@ -82,19 +82,20 @@ public partial class AnaForm : XtraForm
     /// <summary>Asistan panelindeki yazılar Türkçe; altta tasarımdaki hızlı öneri düğmeleri.</summary>
     private void AsistaniTurkcelestir()
     {
-        aiChat.EmptyStateText = "Merhaba! Projelerini okuyup yardım ederim. Bir şey sor ya da aşağıdaki önerilerden birini seç.";
+        aiChat.EmptyStateText = "Merhaba! Projelerin hakkında soru sorabilir ya da \"Yarına rapor görevi ekle\" gibi bir şey isteyebilirsin. Değişiklik yapmadan önce sana sorarım.";
         aiChat.InputBoxNullText = "Bir şey sor ya da iste...";
         aiChat.SetPromptSuggestions([
             new PromptSuggestion("Bu haftaki teslimlerim", "Bu hafta bitmesi gerekenler", "Bu hafta teslim etmem gereken görevleri tarihleriyle listele."),
             new PromptSuggestion("Projeyi özetle", "Durum, ilerleme ve gecikmeler", "Projelerimin durumunu kısaca özetle: ilerleme yüzdeleri ve geciken görevler."),
             new PromptSuggestion("Riskleri bul", "Gecikebilecek işler", "Projelerimde gecikme riski olan görevleri ve nedenlerini söyle."),
-            new PromptSuggestion("Görev oluştur", "Ne yapılacağını anlat", "Yeni bir görev eklemek istiyorum. Hangi bilgileri vermem gerektiğini sor."),
+            new PromptSuggestion("Görev oluştur", "Ne yapılacağını anlat", "Yeni bir görev eklemek istiyorum."),
         ]);
     }
 
     protected override void OnShown(EventArgs e)
     {
         base.OnShown(e);
+        Acik = this;
         Ac(_acilisEkrani ?? "pano");
         _acilisEkrani = null;
         _ = RozetleriGuncelleAsync();
@@ -109,6 +110,7 @@ public partial class AnaForm : XtraForm
 
     protected override void OnFormClosed(FormClosedEventArgs e)
     {
+        if (Acik == this) Acik = null;
         _istekSayaci.Stop();
         _tepsi?.Dispose();
         base.OnFormClosed(e);
@@ -321,6 +323,25 @@ public partial class AnaForm : XtraForm
         _icerik.Controls.Clear();
         _icerik.Controls.Add(ekran);
         _icerik.ResumeLayout();
+    }
+
+    /// <summary>Asistanın onay penceresi ve bildirimleri bu pencere üzerinde açılır.</summary>
+    internal static AnaForm? Acik { get; private set; }
+
+    /// <summary>Asistan bir değişiklik kaydetti: açık ekran yenilenir, "Geri al" düğmeli bildirim çıkar.</summary>
+    internal void AsistanDegistirdi(string metin, Func<Task>? geriAl)
+    {
+        void Yenile()
+        {
+            if (AktifEkran is IYenilenebilir y) y.Yenile();
+            _ = RozetleriGuncelleAsync();
+        }
+        Yenile();
+        Bildirim.Goster(this, metin, geriAl is null ? null : async () =>
+        {
+            try { await geriAl(); Yenile(); }
+            catch (Exception ex) { Program.HataGoster(ex); }
+        }, saniye: 10);
     }
 
     private void AsistanAcKapat()

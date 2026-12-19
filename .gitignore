@@ -427,5 +427,6 @@ FodyWeavers.xsd
 
 # Dumen
 appsettings.Local.json
+asistan.json
 .env
 

@@ -25,6 +25,8 @@ public interface IEkipServisi
     Task<BekleyenIstekDto?> BekleyenIstegimAsync(CancellationToken ct = default);
     /// <summary>Kullanıcının onay bekleyen bütün katılma istekleri (birden çok ekibe istek gönderilebilir).</summary>
     Task<IReadOnlyList<BekleyenIstekDto>> BekleyenIsteklerimAsync(CancellationToken ct = default);
+    /// <summary>Onaylama yetkim olan bütün ekiplere gelen, yanıt bekleyen istekler (yalnızca seçili ekip değil).</summary>
+    Task<IReadOnlyList<IstekBildirimiDto>> OnayimiBekleyenlerAsync(CancellationToken ct = default);
     Task IstegiGeriCekAsync(int uyelikId, CancellationToken ct = default);
     Task<IReadOnlyList<EkipSecenekDto>> EkiplerimAsync(CancellationToken ct = default);
     /// <summary>Oturumu verilen ekibe geçirir (yetkiler ve kapsam yeniden yüklenir).</summary>

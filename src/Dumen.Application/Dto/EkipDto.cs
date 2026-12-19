@@ -17,6 +17,9 @@ public sealed record UyeDto(int UyelikId, int KullaniciId, string AdSoyad, strin
 
 public sealed record KatilmaIstegiDto(int UyelikId, string AdSoyad, string Eposta, DateTime Tarih);
 
+/// <summary>Kullanıcının onaylama yetkisi olan bir ekibe gelmiş katılma isteği (bildirim için).</summary>
+public sealed record IstekBildirimiDto(int UyelikId, int EkipId, string EkipAdi, string AdSoyad, DateTime Tarih);
+
 public sealed record AltEkipDto(int Id, string Ad, int UyeSayisi, IReadOnlyList<string> Liderler);
 
 public sealed record RolDto(int Id, string Ad, RolKapsami Kapsam, bool YoneticiRoluMu, IReadOnlyList<string> Yetkiler, int UyeSayisi);

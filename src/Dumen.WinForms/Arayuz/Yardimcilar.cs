@@ -5,31 +5,33 @@ using Dumen.Application.Servisler;
 namespace Dumen.WinForms.Arayuz;
 
 /// <summary>
-/// Pencerenin altında birkaç saniye görünen kısa onay bildirimi. İsteğe bağlı "Geri al" düğmesi taşır.
+/// Pencerenin altında birkaç saniye görünen kısa bildirim. İsteğe bağlı bir düğme ("Geri al", "İncele") taşır.
 /// </summary>
 internal sealed class Bildirim : Control
 {
-    private readonly string _metin;
+    private readonly string _metin, _dugme;
     private readonly Action? _geriAl;
     private readonly System.Windows.Forms.Timer _zamanlayici = new() { Interval = 5000 };
     private Rectangle _geriAlAlani, _kapatAlani;
 
-    private Bildirim(string metin, Action? geriAl)
+    private Bildirim(string metin, Action? geriAl, string dugme, int saniye)
     {
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.SupportsTransparentBackColor, true);
         BackColor = Color.Transparent;
         _metin = metin;
         _geriAl = geriAl;
+        _dugme = dugme;
+        _zamanlayici.Interval = saniye * 1000;
         Cursor = Cursors.Default;
         _zamanlayici.Tick += (_, _) => Kapat();
     }
 
-    public static void Goster(Control pencere, string metin, Action? geriAl = null)
+    public static void Goster(Control pencere, string metin, Action? geriAl = null, string dugme = "Geri al", int saniye = 5)
     {
         foreach (var eski in pencere.Controls.OfType<Bildirim>().ToList()) eski.Kapat();
-        var b = new Bildirim(metin, geriAl);
+        var b = new Bildirim(metin, geriAl, dugme, saniye);
         using var f = Marka.Yazi(10f);
-        var genislik = TextRenderer.MeasureText(metin, f).Width + (geriAl is null ? 90 : 190);
+        var genislik = TextRenderer.MeasureText(metin, f).Width + (geriAl is null ? 90 : 215);
         b.Size = new Size(Math.Min(genislik, pencere.ClientSize.Width - 40), 48);
         b.Location = new Point((pencere.ClientSize.Width - b.Width) / 2, pencere.ClientSize.Height - b.Height - 28);
         b.Anchor = AnchorStyles.Bottom;
@@ -59,9 +61,9 @@ internal sealed class Bildirim : Control
         if (_geriAl is not null)
         {
             _geriAlAlani = new Rectangle(Width - 150, (Height - 30) / 2, 104, 30);
-            Cizim.YuvarlakDoldur(g, _geriAlAlani, 6, Color.FromArgb(70, 64, 56));
+            Cizim.YuvarlakDoldur(g, _geriAlAlani, 6, Marka.Etkin.Koyu ? Color.FromArgb(200, 194, 184) : Color.FromArgb(70, 64, 56));
             using var kalin = Marka.Kalin(9.5f);
-            TextRenderer.DrawText(g, "Geri al", kalin, _geriAlAlani, Marka.KremAcik, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+            TextRenderer.DrawText(g, _dugme, kalin, _geriAlAlani, Marka.KremAcik, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
             metinSonu = _geriAlAlani.Left - 8;
         }
         TextRenderer.DrawText(g, _metin, yazi, new Rectangle(44, 0, metinSonu - 44, Height), Marka.KremAcik,

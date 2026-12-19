@@ -61,7 +61,7 @@ public partial class AnaForm : XtraForm
 
         _ust.BtnAsistan.Click += (_, _) => AsistanAcKapat();
         _ust.AyarlarTiklandi += AyarlariAc;
-        _ust.ZilTiklandi += () => Ac("gorevler");
+        _ust.ZilTiklandi += BildirimMenusu;
         _ust.AvatarTiklandi += AvatarMenusu;
         _ust.EkipTiklandi += EkipMenusu;
         _ust.EkipAdi = _oturum.EkipAdi ?? "";
@@ -98,6 +98,117 @@ public partial class AnaForm : XtraForm
         Ac(_acilisEkrani ?? "pano");
         _acilisEkrani = null;
         _ = RozetleriGuncelleAsync();
+        _istekSayaci.Tick += async (_, _) =>
+        {
+            _istekSayaci.Stop(); // yavaş bağlantıda sorgular üst üste binmesin
+            await IstekleriKontrolEtAsync();
+            if (!IsDisposed) _istekSayaci.Start();
+        };
+        _istekSayaci.Start();
+    }
+
+    protected override void OnFormClosed(FormClosedEventArgs e)
+    {
+        _istekSayaci.Stop();
+        _tepsi?.Dispose();
+        base.OnFormClosed(e);
+    }
+
+    // ---------- Katılma isteği bildirimleri ----------
+
+    private readonly System.Windows.Forms.Timer _istekSayaci = new() { Interval = 10_000 };
+    private NotifyIcon? _tepsi;
+    private IReadOnlyList<IstekBildirimiDto> _istekler = [];
+    private int _acilGorev;
+
+    /// <summary>Bildirimi gösterilmiş istekler. Statik: tema ya da ekip değişip pencere yeniden açılınca tekrar bildirilmesin.</summary>
+    private static readonly HashSet<(int UyelikId, DateTime Tarih)> _bildirilen = [];
+
+    /// <summary>Onaylayabileceğim ekiplere gelen istekleri okur, rozetleri günceller ve yeni olanları bildirir.</summary>
+    private async Task IstekleriKontrolEtAsync()
+    {
+        try
+        {
+            var liste = await _servisler.GetRequiredService<IEkipServisi>().OnayimiBekleyenlerAsync();
+            if (IsDisposed || Disposing || YenidenAc) return;
+            _istekler = liste;
+            _menu.RozetAyarla("ekip", liste.Count(i => i.EkipId == _oturum.EkipId));
+            _ust.ZilRozeti = _acilGorev + liste.Count;
+
+            var yeni = liste.Where(i => _bildirilen.Add((i.UyelikId, i.Tarih))).ToList();
+            if (yeni.Count == 0) return;
+            if (AktifEkran is EkipModulu ekip) ekip.Yenile();
+            IstekBildir(yeni);
+        }
+        catch (Exception ex)
+        {
+            // Bağlantı kesilirse kullanıcıyı rahatsız etme; bir sonraki denemede yeniden bakılır
+            Serilog.Log.Warning(ex, "Katılma istekleri kontrol edilemedi");
+        }
+    }
+
+    private void IstekBildir(IReadOnlyList<IstekBildirimiDto> yeni)
+    {
+        var ilk = yeni[0];
+        var metin = yeni.Count == 1
+            ? $"{ilk.AdSoyad}, \"{ilk.EkipAdi}\" ekibine katılmak istiyor."
+            : $"{yeni.Count} kişi ekibine katılmak istiyor.";
+        // Birden çok istekte önce açık olan ekibinkine gidilir
+        var hedef = yeni.FirstOrDefault(i => i.EkipId == _oturum.EkipId)?.EkipId ?? ilk.EkipId;
+        Bildirim.Goster(this, metin, () => IstekleriAc(hedef), "İncele", 12);
+
+        if (ActiveForm is not null) return;
+        // Pencere arkada ya da simge durumundaysa Windows bildirimi de çıkar
+        _tepsi?.Dispose();
+        _tepsi = new NotifyIcon { Icon = Marka.Simgesi, Text = "Dümen", Visible = true };
+        void OneGel()
+        {
+            if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Maximized;
+            Activate();
+            IstekleriAc(hedef);
+        }
+        _tepsi.BalloonTipClicked += (_, _) => OneGel();
+        _tepsi.Click += (_, _) => OneGel();
+        _tepsi.ShowBalloonTip(10_000, "Yeni katılma isteği", metin, ToolTipIcon.None);
+    }
+
+    /// <summary>İsteğin geldiği ekibin İstekler sekmesini açar; başka bir ekipse önce o ekibe geçer.</summary>
+    private async void IstekleriAc(int ekipId)
+    {
+        if (!CanFocus) return; // açık bir pencere (ör. görev detayı) varken ekran değiştirilmez
+        if (ekipId == _oturum.EkipId)
+        {
+            Ac("istekler");
+            return;
+        }
+        try
+        {
+            await _servisler.GetRequiredService<IEkipServisi>().EkibeGecAsync(ekipId);
+            _acilisEkrani = "istekler";
+            YenidenAc = true;
+            Close();
+        }
+        catch (Exception ex) { Program.HataGoster(ex); }
+    }
+
+    /// <summary>Zil menüsü: katılma istekleri ile geciken ve bugün biten görevler.</summary>
+    private void BildirimMenusu()
+    {
+        var menu = new ContextMenuStrip { Font = Marka.Yazi(10f), ShowImageMargin = false };
+        if (_istekler.Count > 0)
+        {
+            menu.Items.Add(new ToolStripLabel("KATILMA İSTEKLERİ") { Font = Marka.Kalin(8.5f), ForeColor = Marka.SoluMetin });
+            foreach (var i in _istekler)
+                menu.Items.Add($"{i.AdSoyad}  →  {i.EkipAdi}", null, (_, _) => IstekleriAc(i.EkipId));
+        }
+        if (_acilGorev > 0)
+        {
+            if (menu.Items.Count > 0) menu.Items.Add(new ToolStripSeparator());
+            menu.Items.Add($"Geciken ya da bugün biten {_acilGorev} görevin var", null, (_, _) => Ac("gorevler"));
+        }
+        if (menu.Items.Count == 0) menu.Items.Add(new ToolStripLabel("Yeni bildirim yok") { ForeColor = Marka.SoluMetin });
+        var k = _ust.ZilKontrolu;
+        menu.Show(k, new Point(k.Width - menu.PreferredSize.Width, k.Height + 6));
     }
 
     /// <summary>Menüdeki "Görevler" sayısı ve zil rozeti: açık ve geciken görevlerim.</summary>
@@ -107,17 +218,14 @@ public partial class AnaForm : XtraForm
         {
             var gorevler = await _servisler.GetRequiredService<IGorevServisi>().BanaAtananlarAsync();
             _menu.RozetAyarla("gorevler", gorevler.Count);
-            _ust.ZilRozeti = gorevler.Count(g => g.GeciktiMi || g.BitisTarihi?.Date == DateTime.Today);
-            if (_oturum.YetkisiVarMi(Yetkiler.UyeOnayla))
-            {
-                var istek = await _servisler.GetRequiredService<IEkipServisi>().BekleyenIstekSayisiAsync();
-                _menu.RozetAyarla("ekip", istek > 0 ? istek : null);
-            }
+            _acilGorev = gorevler.Count(g => g.GeciktiMi || g.BitisTarihi?.Date == DateTime.Today);
+            _ust.ZilRozeti = _acilGorev + _istekler.Count;
         }
         catch
         {
             // Rozetler yardımcı bilgi; alınamazsa ekran yine çalışır
         }
+        await IstekleriKontrolEtAsync();
     }
 
     /// <summary>Kısayollar: Ctrl+K arama, Ctrl+J asistan, Ctrl+N yeni görev, F5 yenile.</summary>
@@ -155,6 +263,10 @@ public partial class AnaForm : XtraForm
             case "gorevler": Goster(anahtar, () => ActivatorUtilities.CreateInstance<ProjeDetayModulu>(_servisler, 0)); break;
             case "takvim": Goster(anahtar, () => new YakindaModulu("Takvim", "Görevlerini ve teslim tarihlerini takvimde göreceksin.")); break;
             case "ekip": Goster<EkipModulu>(anahtar); break;
+            case "istekler":
+                Goster<EkipModulu>("ekip");
+                (AktifEkran as EkipModulu)?.IstekleriGoster();
+                break;
             case "raporlar": Goster(anahtar, () => new YakindaModulu("Raporlar", "Proje ilerlemesi, iş yükü ve zaman raporları burada olacak.")); break;
         }
     }

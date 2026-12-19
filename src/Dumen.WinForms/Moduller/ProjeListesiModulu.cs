@@ -325,6 +325,13 @@ internal sealed class FiltreSeridi : Control
         Width = x + w + 2;
     }
 
+    /// <summary>Seçimi koddan değiştirir; <see cref="Secildi"/> tetiklenmez.</summary>
+    public void Sec<T>(T deger) where T : Enum
+    {
+        _secili = Convert.ToInt32(deger);
+        Invalidate();
+    }
+
     /// <summary>Bir sekmenin yazısını değiştirir ("İstekler (2)" gibi) ve yerleşimi yeniler.</summary>
     public void MetinDegistir<T>(T deger, string metin) where T : Enum
     {

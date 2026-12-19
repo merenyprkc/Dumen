@@ -71,6 +71,7 @@ internal sealed class UstCubuk : Control
 
     public Point AvatarAltSol => new(_avatar.Right, _avatar.Bottom + 4);
     public Control AvatarKontrolu => _avatar;
+    public Control ZilKontrolu => _zil;
 
     protected override void OnLayout(LayoutEventArgs e)
     {

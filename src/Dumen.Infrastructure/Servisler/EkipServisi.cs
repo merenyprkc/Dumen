@@ -205,6 +205,22 @@ public sealed class EkipServisi(IDbContextFactory<DumenDbContext> fabrika, Masau
         return await db.EkipUyelikleri.CountAsync(u => u.EkipId == ekipId && u.Durum == UyelikDurumu.Bekliyor, ct);
     }
 
+    public async Task<IReadOnlyList<IstekBildirimiDto>> OnayimiBekleyenlerAsync(CancellationToken ct = default)
+    {
+        var ben = Ben;
+        await using var db = await fabrika.CreateDbContextAsync(ct);
+        // Yetki oturumdan değil veritabanından okunur: rol başka bir pencerede değişmiş olabilir
+        var ekipler = db.EkipUyelikleri
+            .Where(u => u.KullaniciId == ben && u.Durum == UyelikDurumu.Aktif && u.Rol != null
+                        && u.Rol.Yetkiler.Any(y => y.Kod == Yetkiler.UyeOnayla))
+            .Select(u => u.EkipId);
+        return await db.EkipUyelikleri.AsNoTracking()
+            .Where(u => u.Durum == UyelikDurumu.Bekliyor && ekipler.Contains(u.EkipId))
+            .OrderBy(u => u.GuncellemeTarihi ?? u.OlusturmaTarihi)
+            .Select(u => new IstekBildirimiDto(u.Id, u.EkipId, u.Ekip.Ad, u.Kullanici.AdSoyad, u.GuncellemeTarihi ?? u.OlusturmaTarihi))
+            .ToListAsync(ct);
+    }
+
     public async Task IstegiYanitlaAsync(int uyelikId, bool onay, int? rolId = null, int? altEkipId = null, CancellationToken ct = default)
     {
         oturum.YetkiGerekli(Yetkiler.UyeOnayla);

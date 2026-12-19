@@ -83,6 +83,15 @@ public sealed class EkipModulu : XtraUserControl, IYenilenebilir
         Yenile();
     }
 
+    /// <summary>İstekler sekmesini açar (katılma bildiriminden gelince).</summary>
+    public void IstekleriGoster()
+    {
+        if (!Yetki(Yetkiler.UyeOnayla)) return;
+        _sekme = Sekme.Istekler;
+        _sekmeler.Sec(_sekme);
+        Diz();
+    }
+
     public async void Yenile()
     {
         try
@@ -194,9 +203,9 @@ public sealed class EkipModulu : XtraUserControl, IYenilenebilir
         var varsayilanRol = _veri.Roller.Where(r => !r.YoneticiRoluMu).OrderByDescending(r => r.Kapsam).FirstOrDefault();
         foreach (var i in _veri.Istekler)
         {
-            var satir = new Satir(i.AdSoyad, $"{i.Eposta} · {i.Tarih:d MMMM HH:mm}", i.AdSoyad) { Height = 76 };
-            var rol = Secici(_veri.Roller.Select(r => (r.Id, r.Ad)), varsayilanRol?.Id, 150);
-            var alt = Secici(_veri.AltEkipler.Select(a => (a.Id, a.Ad)), null, 150, "Alt ekip yok");
+            var satir = new Satir(i.AdSoyad, $"{i.Eposta} · {i.Tarih:d MMM HH:mm}", i.AdSoyad) { Height = 76 };
+            var rol = Secici(_veri.Roller.Select(r => (r.Id, r.Ad)), varsayilanRol?.Id, 120);
+            var alt = Secici(_veri.AltEkipler.Select(a => (a.Id, a.Ad)), null, 120, "Alt ekip yok");
             satir.Kontrol(rol);
             satir.Kontrol(alt);
             satir.Islem("Reddet", Marka.Bordo, async () =>
@@ -433,8 +442,10 @@ public sealed class EkipModulu : XtraUserControl, IYenilenebilir
             using var b = Marka.Kalin(10.5f);
             using var a = Marka.Yazi(9.5f);
             var ust = Height / 2 - 20;
-            TextRenderer.DrawText(g, _baslik, b, new Point(x, ust), Marka.Metin);
-            TextRenderer.DrawText(g, _alt, a, new Point(x, ust + 22), Marka.SoluMetin);
+            // Yazılar sağdaki kontrollerin altına girmesin
+            var genislik = Math.Max(40, (_sag.Count > 0 ? _sag.Min(c => c.Left) - 12 : Width - 20) - x);
+            TextRenderer.DrawText(g, _baslik, b, new Rectangle(x, ust, genislik, 22), Marka.Metin, TextFormatFlags.EndEllipsis);
+            TextRenderer.DrawText(g, _alt, a, new Rectangle(x, ust + 22, genislik, 20), Marka.SoluMetin, TextFormatFlags.EndEllipsis);
             var ex = x + Math.Max(260, TextRenderer.MeasureText(_baslik, b).Width + 24);
             ex = Math.Max(ex, x + TextRenderer.MeasureText(_alt, a).Width + 24);
             using var f = Marka.Kalin(8.5f);

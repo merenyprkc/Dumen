@@ -29,8 +29,9 @@ internal static class EkipOturumu
             })
             .ToListAsync(ct);
 
-        var son = istenenEkipId ?? await db.Kullanicilar.Where(k => k.Id == ben).Select(k => k.SonEkipId).SingleAsync(ct);
-        var secilen = uyelikler.FirstOrDefault(u => u.EkipId == son) ?? uyelikler.OrderBy(u => u.EkipAdi).FirstOrDefault();
+        var son = await db.Kullanicilar.Where(k => k.Id == ben).Select(k => k.SonEkipId).SingleAsync(ct);
+        var istenen = istenenEkipId ?? son;
+        var secilen = uyelikler.FirstOrDefault(u => u.EkipId == istenen) ?? uyelikler.OrderBy(u => u.EkipAdi).FirstOrDefault();
         if (secilen is null)
         {
             oturum.EktenCik();

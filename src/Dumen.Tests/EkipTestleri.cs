@@ -248,4 +248,29 @@ public class EkipTestleri
         t.Oturum.EkipAdi.ShouldBe("İkinci ekip");
         (await t.Ekip.EkiplerimAsync()).Count.ShouldBe(1);
     }
+
+    [Fact]
+    public async Task Katilma_istegi_butun_ekiplerde_yalniz_onay_yetkisi_olana_bildirilir()
+    {
+        var t = await TestOrtami.HazirlaAsync();
+        await t.KisiEkleAsync("uye", "Uye Kisi");
+        await t.Ekip.KurAsync("İkinci ekip"); // seçili ekip artık bu; istek ilk ekibe gelecek
+
+        (await t.Kimlik.KaydolAsync(new KayitDto("Yeni Kisi", "yeni@test.com", "yeni", TestOrtami.Sifre))).Basarili.ShouldBeTrue();
+        await t.Ekip.KatilAsync(t.DavetKodu);
+        (await t.Ekip.OnayimiBekleyenlerAsync()).ShouldBeEmpty(); // isteği gönderen görmez
+
+        await t.GirisAsync("uye");
+        (await t.Ekip.OnayimiBekleyenlerAsync()).ShouldBeEmpty(); // Üye rolünün yetkisi yok
+
+        await t.GirisAsync("ben");
+        t.Oturum.EkipAdi.ShouldBe("İkinci ekip");
+        var istek = (await t.Ekip.OnayimiBekleyenlerAsync()).ShouldHaveSingleItem();
+        istek.AdSoyad.ShouldBe("Yeni Kisi");
+        istek.EkipAdi.ShouldBe("Test ekibi");
+
+        await t.Ekip.EkibeGecAsync(istek.EkipId);
+        await t.Ekip.IstegiYanitlaAsync(istek.UyelikId, true);
+        (await t.Ekip.OnayimiBekleyenlerAsync()).ShouldBeEmpty();
+    }
 }

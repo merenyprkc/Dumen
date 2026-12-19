@@ -21,4 +21,9 @@
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
   </ItemGroup>
 
+  <!-- Supabase'in kök sertifikası (gizli değil): sunucunun kimliğini doğrulamak için -->
+  <ItemGroup>
+    <Content Include="supabase-ca.crt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

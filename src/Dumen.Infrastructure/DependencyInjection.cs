@@ -13,7 +13,7 @@ public static class DependencyInjection
 {
     /// <summary>Veri erişimi ve iş servislerini kaydeder (iki katmanlı yapı: istemci doğrudan PostgreSQL'e, ör. Supabase'e bağlanır).</summary>
     public static IServiceCollection AddDumenAltyapi(this IServiceCollection services, string baglantiDizesi) =>
-        services.AddDumenAltyapi(o => o.UseNpgsql(baglantiDizesi, pg => pg.EnableRetryOnFailure(3)));
+        services.AddDumenAltyapi(o => o.UseNpgsql(BaglantiGuvenligi.Uygula(baglantiDizesi), pg => pg.EnableRetryOnFailure(3)));
 
     /// <summary>Veritabanı sağlayıcısı dışarıdan verilir (testler ve ekran denemeleri bellek içi veritabanı kullanır).</summary>
     public static IServiceCollection AddDumenAltyapi(this IServiceCollection services, Action<DbContextOptionsBuilder> saglayici)

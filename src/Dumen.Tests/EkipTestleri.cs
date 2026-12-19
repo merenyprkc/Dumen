@@ -15,7 +15,7 @@ public class EkipTestleri
         var ekip = await t.Ekip.GetirAsync();
         ekip.Roller.Select(r => r.Ad).ShouldBe(["Yönetici", "Ekip Lideri", "Üye"]);
         ekip.Roller[0].YoneticiRoluMu.ShouldBeTrue();
-        ekip.DavetKodu.ShouldMatch("^DMN-[A-Z0-9]{4}$");
+        ekip.DavetKodu.ShouldMatch("^DMN-[A-Z0-9]{8}$");
         t.Oturum.RolAdi.ShouldBe("Yönetici");
         t.Oturum.Kapsam.ShouldBe(RolKapsami.TumEkip);
         Yetkiler.Tumu.ShouldAllBe(y => t.Oturum.YetkisiVarMi(y.Kod));
@@ -193,7 +193,7 @@ public class EkipTestleri
     [Fact]
     public void Davet_kodu_yazimi_duzeltilir()
     {
-        EkipServisi.KoduDuzelt(" dmn 4k7p ").ShouldBe("DMN-4K7P");
+        EkipServisi.KoduDuzelt(" dmn 4k7p9xwb ").ShouldBe("DMN-4K7P9XWB");
         EkipServisi.KoduDuzelt("DMN-4K7P").ShouldBe("DMN-4K7P");
     }
 

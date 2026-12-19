@@ -22,7 +22,7 @@ public sealed record ProjeDetayDto(
 
 public sealed record SecenekDto(int Id, string Ad);
 
-public sealed record ProjeSecenekleri(IReadOnlyList<SecenekDto> Kullanicilar, IReadOnlyList<SecenekDto> Portfoyler);
+public sealed record ProjeSecenekleri(IReadOnlyList<SecenekDto> Kullanicilar, IReadOnlyList<SecenekDto> Portfoyler, bool ButceGorur);
 
 public sealed record ProjeUyeDto(int KullaniciId, string AdSoyad, ProjeRolu Rol);
 

@@ -8,6 +8,25 @@ namespace Dumen.Infrastructure.Servisler;
 /// <summary>Kullanıcının bir ekipteki rolünü, kapsamını ve yetkilerini oturuma yükler.</summary>
 internal static class EkipOturumu
 {
+    public const string DegistiMesaji = "Ekipteki yetkilerin değişti ya da artık bu ekipte değilsin. Ekran birazdan yenilenecek, sonra tekrar dene.";
+
+    /// <summary>Oturumdaki rol ve yetkiler veritabanındakiyle hâlâ aynı mı? Üye çıkarılmış ya da rolü değişmiş olabilir.</summary>
+    public static async Task<bool> GuncelMiAsync(DumenDbContext db, IOturum oturum, CancellationToken ct)
+    {
+        if (oturum.EkipId is not { } ekipId) return true;
+        var u = await db.EkipUyelikleri.AsNoTracking()
+            .Where(x => x.EkipId == ekipId && x.KullaniciId == oturum.KullaniciId && x.Durum == UyelikDurumu.Aktif)
+            .Select(x => new
+            {
+                x.AltEkipId,
+                Kapsam = x.Rol != null ? x.Rol.Kapsam : RolKapsami.Kendisi,
+                Yetkiler = x.Rol != null ? x.Rol.Yetkiler.Select(y => y.Kod).ToList() : new List<string>(),
+            })
+            .FirstOrDefaultAsync(ct);
+        return u is not null && u.Kapsam == oturum.Kapsam && u.AltEkipId == oturum.AltEkipId
+               && Yetkiler.Tumu.All(y => u.Yetkiler.Contains(y.Kod) == oturum.YetkisiVarMi(y.Kod));
+    }
+
     /// <summary>
     /// istenenEkipId verilmezse kullanıcının son çalıştığı ekip, o da yoksa ilk aktif üyeliği açılır.
     /// Aktif üyeliği yoksa oturum ekipsiz kalır ve false döner.

@@ -22,7 +22,7 @@ public sealed class EkipModulu : XtraUserControl, IYenilenebilir
     private readonly Panel _ust = new() { Dock = DockStyle.Top, Height = 150, BackColor = Marka.Zemin, Padding = new Padding(32, 24, 32, 0) };
     private readonly LabelControl _lblAd = Yazi.Olustur("Ekip", Marka.Kalin(20f), Marka.Bordo);
     private readonly LabelControl _lblAlt = Yazi.Olustur("", Marka.Yazi(10.5f), Marka.SoluMetin);
-    private readonly KartPanel _kodKarti = new() { Size = new Size(330, 92), Anchor = AnchorStyles.Top | AnchorStyles.Right };
+    private readonly KartPanel _kodKarti = new() { Size = new Size(420, 92), Anchor = AnchorStyles.Top | AnchorStyles.Right };
     private readonly LabelControl _lblKod = Yazi.Olustur("", Marka.Kalin(18f), Marka.Yesil);
     private readonly FiltreSeridi _sekmeler = new();
     private readonly XtraScrollableControl _liste = new() { Dock = DockStyle.Fill, BackColor = Marka.Zemin, Padding = new Padding(32, 8, 32, 24) };
@@ -50,12 +50,12 @@ public sealed class EkipModulu : XtraUserControl, IYenilenebilir
         kodBaslik.Location = new Point(18, 12);
         _lblKod.Location = new Point(16, 34);
         var kopyala = Dugme.Baglanti("Kopyala", Marka.Yesil, KoduKopyala);
-        kopyala.Location = new Point(190, 44);
+        kopyala.Location = new Point(276, 44);
         _kodKarti.Controls.AddRange([kodBaslik, _lblKod, kopyala]);
         if (Yetki(Yetkiler.EkipAyarYonet))
         {
             var yenile = Dugme.Baglanti("Yenile", Marka.SoluMetin, async () => await KoduYenileAsync());
-            yenile.Location = new Point(262, 44);
+            yenile.Location = new Point(348, 44);
             new ToolTip().SetToolTip(yenile, "Yeni bir kod üretir. Eski kod artık çalışmaz.");
             _kodKarti.Controls.Add(yenile);
         }

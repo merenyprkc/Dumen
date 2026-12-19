@@ -98,10 +98,14 @@ public partial class AnaForm : XtraForm
         Acik = this;
         Ac(_acilisEkrani ?? "pano");
         _acilisEkrani = null;
+        if (_acilisMesaji is { } mesaj) Bildirim.Goster(this, mesaj, saniye: 10);
+        _acilisMesaji = null;
         _ = RozetleriGuncelleAsync();
         _istekSayaci.Tick += async (_, _) =>
         {
             _istekSayaci.Stop(); // yavaş bağlantıda sorgular üst üste binmesin
+            await YetkileriKontrolEtAsync();
+            if (YenidenAc) return;
             await IstekleriKontrolEtAsync();
             if (!IsDisposed) _istekSayaci.Start();
         };
@@ -114,6 +118,25 @@ public partial class AnaForm : XtraForm
         _istekSayaci.Stop();
         _tepsi?.Dispose();
         base.OnFormClosed(e);
+    }
+
+    /// <summary>Rolüm değiştiyse ya da ekipten çıkarıldıysam yetkileri yeniden okuyup pencereyi yeniden açar.</summary>
+    private async Task YetkileriKontrolEtAsync()
+    {
+        if (!CanFocus) return; // açık bir pencere varken ekip değiştirilmez; kayıtları servisler zaten denetler
+        try
+        {
+            var ekip = _servisler.GetRequiredService<IEkipServisi>();
+            if (await ekip.OturumGuncelMiAsync() || IsDisposed || YenidenAc || !CanFocus) return;
+            await ekip.OturumuYenileAsync();
+            _acilisMesaji = _oturum.EkipId is null ? null : $"Ekipteki yetkilerin değişti. Şu an \"{_oturum.EkipAdi}\" ekibindesin, rolün: {_oturum.RolAdi ?? "yok"}.";
+            YenidenAc = true;
+            Close();
+        }
+        catch (Exception ex)
+        {
+            Serilog.Log.Warning(ex, "Yetkiler kontrol edilemedi");
+        }
     }
 
     // ---------- Katılma isteği bildirimleri ----------
@@ -385,6 +408,9 @@ public partial class AnaForm : XtraForm
 
     /// <summary>Pencere yeniden açılınca gösterilecek menü ekranı (tema değişikliğinden sonra aynı ekrana dönmek için).</summary>
     private static string? _acilisEkrani;
+
+    /// <summary>Pencere yeniden açılınca bir kez gösterilecek bildirim (ör. yetkiler değişti).</summary>
+    private static string? _acilisMesaji;
 
     /// <summary>true ise pencere kapanınca (ör. ekip değişti) ana pencere yeniden açılır.</summary>
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]

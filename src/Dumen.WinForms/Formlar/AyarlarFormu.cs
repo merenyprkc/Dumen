@@ -132,8 +132,9 @@ public sealed class AyarlarFormu : XtraForm
         baglanti.HyperlinkClick += (_, _) => System.Diagnostics.Process.Start(
             new System.Diagnostics.ProcessStartInfo("https://aistudio.google.com/apikey") { UseShellExecute = true });
         _geminiAlani.Add(baglanti);
-        _geminiAlani.Add(Not("Sorduğun şeyler, görev adları ve ekipteki isimler Google'a gönderilir. Ücretsiz sürümde Google bunları " +
-                             "ürünlerini geliştirmek için kullanabilir, bu yüzden gizli bilgi yazma. Anahtarın yalnızca bu bilgisayarda, şifreli saklanır.", 180, 66));
+        _geminiAlani.Add(Not("Sorduğun şeyler, görev adları, açıklamalar, yorumlar ve ekipteki isimler Google'a gönderilir. Ücretsiz sürümde Google bunları " +
+                             "ürünlerini geliştirmek için kullanabilir ve çalışanları okuyabilir, bu yüzden gizli bilgi yazma. " +
+                             "Anahtarın yalnızca bu bilgisayarda, şifreli saklanır.", 180, 75));
 
         // Ollama: yüklü modellerden seçim
         _ollamaAlani.Add(new LabelControl { Text = "Model", Location = new Point(14, 104) });

@@ -191,6 +191,13 @@ public sealed class ProjeFormu : XtraForm
             Listele(_cmbSahibi, secenekler.Kullanicilar);
             Listele(_cmbUyeEkle, secenekler.Kullanicilar, "Eklenecek kişiyi seçin...");
             Listele(_cmbPortfoy, secenekler.Portfoyler);
+            if (!secenekler.ButceGorur)
+            {
+                _spnButce.Enabled = false;
+                _spnButce.Properties.AllowNullInput = DevExpress.Utils.DefaultBoolean.True;
+                _spnButce.Properties.NullText = "Görme yetkin yok";
+                _spnButce.EditValue = null;
+            }
 
             if (_projeId == 0)
             {

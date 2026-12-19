@@ -33,6 +33,8 @@ public interface IEkipServisi
     Task EkibeGecAsync(int ekipId, CancellationToken ct = default);
     /// <summary>Oturumdaki ekibin yetkilerini veritabanından yeniden okur (ör. kendi rolü değişince).</summary>
     Task OturumuYenileAsync(CancellationToken ct = default);
+    /// <summary>Oturumdaki yetkiler veritabanındakiyle aynı mı? Üye çıkarıldıysa ya da rolü değiştiyse false.</summary>
+    Task<bool> OturumGuncelMiAsync(CancellationToken ct = default);
 
     Task<EkipDetayDto> GetirAsync(CancellationToken ct = default);
     /// <summary>Ekibin aktif üyeleri: görev atama listeleri için.</summary>

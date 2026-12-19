@@ -21,10 +21,11 @@ public sealed class ProjeServisi(IDbContextFactory<DumenDbContext> fabrika, IOtu
 
     public async Task<ProjeDetayDto?> GetirAsync(int id, CancellationToken ct = default)
     {
+        var butceGorur = oturum.YetkisiVarMi(Yetkiler.ButceGor);
         await using var db = await fabrika.CreateDbContextAsync(ct);
         return await db.Projeler.AsNoTracking().Where(p => p.Id == id)
             .Select(p => new ProjeDetayDto(p.Id, p.Kod, p.Ad, p.Aciklama, p.PortfoyId, p.SahibiId,
-                p.BaslangicTarihi, p.BitisTarihi, p.Butce, p.Durum, p.Oncelik, p.Renk, p.ArsivMi))
+                p.BaslangicTarihi, p.BitisTarihi, butceGorur ? p.Butce : null, p.Durum, p.Oncelik, p.Renk, p.ArsivMi))
             .SingleOrDefaultAsync(ct);
     }
 
@@ -63,7 +64,7 @@ public sealed class ProjeServisi(IDbContextFactory<DumenDbContext> fabrika, IOtu
         proje.PortfoyId = dto.PortfoyId;
         proje.BaslangicTarihi = dto.BaslangicTarihi;
         proje.BitisTarihi = dto.BitisTarihi;
-        proje.Butce = dto.Butce;
+        if (oturum.YetkisiVarMi(Yetkiler.ButceGor)) proje.Butce = dto.Butce; // göremeyen değiştiremez, eski değer korunur
         proje.Durum = dto.Durum;
         proje.Oncelik = dto.Oncelik;
         proje.Renk = dto.Renk;
@@ -116,13 +117,13 @@ public sealed class ProjeServisi(IDbContextFactory<DumenDbContext> fabrika, IOtu
             .OrderBy(u => u.Kullanici.AdSoyad).Select(u => new SecenekDto(u.KullaniciId, u.Kullanici.AdSoyad)).ToListAsync(ct);
         var portfoyler = await db.Portfoyler.AsNoTracking()
             .OrderBy(p => p.Ad).Select(p => new SecenekDto(p.Id, p.Ad)).ToListAsync(ct);
-        return new ProjeSecenekleri(kullanicilar, portfoyler);
+        return new ProjeSecenekleri(kullanicilar, portfoyler, oturum.YetkisiVarMi(Yetkiler.ButceGor));
     }
 
     public async Task<IReadOnlyList<ProjeUyeDto>> UyeleriGetirAsync(int projeId, CancellationToken ct = default)
     {
         await using var db = await fabrika.CreateDbContextAsync(ct);
-        return await db.ProjeUyeleri.AsNoTracking().Where(u => u.ProjeId == projeId)
+        return await db.ProjeUyeleri.AsNoTracking().Where(u => u.ProjeId == projeId && u.Proje.EkipId == oturum.EkipId)
             .OrderBy(u => u.Kullanici.AdSoyad)
             .Select(u => new ProjeUyeDto(u.KullaniciId, u.Kullanici.AdSoyad, u.ProjeRolu))
             .ToListAsync(ct);

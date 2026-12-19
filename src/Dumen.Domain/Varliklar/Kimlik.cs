@@ -29,7 +29,7 @@ public class Ekip : VarlikTabani
 {
     public string Ad { get; set; } = "";
     public string? Aciklama { get; set; }
-    /// <summary>Ekibe katılmak için girilen kod (ör. DMN-4K7P).</summary>
+    /// <summary>Ekibe katılmak için girilen kod (ör. DMN-4K7P9XWB).</summary>
     public string DavetKodu { get; set; } = "";
 
     public ICollection<EkipUyeligi> Uyelikler { get; set; } = [];

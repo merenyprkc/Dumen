@@ -14,6 +14,11 @@ public sealed class EkipServisi(IDbContextFactory<DumenDbContext> fabrika, Masau
     // Karışabilecek harfler (0/O, 1/I/L) yok
     private const string KodHarfleri = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 
+    private const int KodUzunlugu = 8;
+    private const int EnCokYanlisKod = 5;
+    private static readonly TimeSpan YanlisKodSuresi = TimeSpan.FromMinutes(15);
+    private const string YanlisKodIslemi = "Ekip.YanlisKod";
+
     private int Ben => oturum.KullaniciId ?? throw new InvalidOperationException("Oturum açık değil.");
 
     // ---------- Kurma, katılma, geçiş ----------
@@ -62,8 +67,18 @@ public sealed class EkipServisi(IDbContextFactory<DumenDbContext> fabrika, Masau
         if (kod.Length == 0) throw new ArgumentException("Davet kodunu yaz.");
 
         await using var db = await fabrika.CreateDbContextAsync(ct);
-        var ekip = await db.Ekipler.SingleOrDefaultAsync(e => e.DavetKodu == kod, ct)
-                   ?? throw new ArgumentException("Bu kodla bir ekip bulunamadı. Kodu ekip yöneticisinden tekrar iste.");
+        // Kod tahmin edilemesin diye yanlış denemeler sayılır
+        var simdi = await SunucuSaati.GetirAsync(db, ct);
+        var sinir = simdi - YanlisKodSuresi;
+        if (await db.EtkinlikKayitlari.CountAsync(k => k.Islem == YanlisKodIslemi && k.KullaniciId == ben && k.Tarih > sinir, ct) >= EnCokYanlisKod)
+            throw new ArgumentException($"Çok fazla yanlış kod denedin. {YanlisKodSuresi.TotalMinutes:0} dakika sonra tekrar dene.");
+        var ekip = await db.Ekipler.SingleOrDefaultAsync(e => e.DavetKodu == kod, ct);
+        if (ekip is null)
+        {
+            db.EtkinlikKayitlari.Add(new EtkinlikKaydi { KullaniciId = ben, Islem = YanlisKodIslemi, VarlikTuru = nameof(Kullanici), VarlikId = ben, Tarih = simdi });
+            await db.SaveChangesAsync(ct);
+            throw new ArgumentException("Bu kodla bir ekip bulunamadı. Kodu ekip yöneticisinden tekrar iste.");
+        }
 
         var uyelik = await db.EkipUyelikleri.SingleOrDefaultAsync(u => u.EkipId == ekip.Id && u.KullaniciId == ben, ct);
         if (uyelik?.Durum == UyelikDurumu.Aktif) throw new ArgumentException($"Zaten \"{ekip.Ad}\" ekibindesin.");
@@ -223,9 +238,9 @@ public sealed class EkipServisi(IDbContextFactory<DumenDbContext> fabrika, Masau
 
     public async Task IstegiYanitlaAsync(int uyelikId, bool onay, int? rolId = null, int? altEkipId = null, CancellationToken ct = default)
     {
-        oturum.YetkiGerekli(Yetkiler.UyeOnayla);
         var ekipId = oturum.EkipGerekli();
         await using var db = await fabrika.CreateDbContextAsync(ct);
+        await YetkiGerekliAsync(db, Yetkiler.UyeOnayla, ct);
         var u = await db.EkipUyelikleri.SingleAsync(x => x.Id == uyelikId && x.EkipId == ekipId && x.Durum == UyelikDurumu.Bekliyor, ct);
         if (!onay)
         {
@@ -239,8 +254,7 @@ public sealed class EkipServisi(IDbContextFactory<DumenDbContext> fabrika, Masau
         var rol = rolId is { } rid
             ? roller.SingleOrDefault(r => r.Id == rid) ?? throw new ArgumentException("Rol bulunamadı.")
             : roller.Where(r => !r.YoneticiRoluMu).OrderByDescending(r => r.Kapsam).ThenBy(r => r.Yetkiler.Count).FirstOrDefault();
-        // Yönetici rolü vermek üye yönetme yetkisi ister
-        if (rol?.YoneticiRoluMu == true) oturum.YetkiGerekli(Yetkiler.UyeYonet);
+        await RoluYonetebilmeliAsync(db, ekipId, rol?.Id, ct);
         if (altEkipId is { } a && !await db.AltEkipler.AnyAsync(x => x.Id == a && x.EkipId == ekipId, ct))
             throw new ArgumentException("Alt ekip bulunamadı.");
 
@@ -252,9 +266,9 @@ public sealed class EkipServisi(IDbContextFactory<DumenDbContext> fabrika, Masau
 
     public async Task UyeyiGuncelleAsync(int uyelikId, int? rolId, int? altEkipId, CancellationToken ct = default)
     {
-        oturum.YetkiGerekli(Yetkiler.UyeYonet);
         var ekipId = oturum.EkipGerekli();
         await using var db = await fabrika.CreateDbContextAsync(ct);
+        await YetkiGerekliAsync(db, Yetkiler.UyeYonet, ct);
         var u = await db.EkipUyelikleri.Include(x => x.Rol)
             .SingleAsync(x => x.Id == uyelikId && x.EkipId == ekipId && x.Durum == UyelikDurumu.Aktif, ct);
 
@@ -263,6 +277,8 @@ public sealed class EkipServisi(IDbContextFactory<DumenDbContext> fabrika, Masau
             var yeni = rolId is { } rid
                 ? await db.Roller.SingleOrDefaultAsync(r => r.Id == rid && r.EkipId == ekipId, ct) ?? throw new ArgumentException("Rol bulunamadı.")
                 : null;
+            await RoluYonetebilmeliAsync(db, ekipId, yeni?.Id, ct);
+            if (u.KullaniciId != Ben) await RoluYonetebilmeliAsync(db, ekipId, u.RolId, ct);
             if (u.Rol?.YoneticiRoluMu == true && yeni?.YoneticiRoluMu != true)
                 await SonYoneticiDegilAsync(db, ekipId, u.Id, ct);
             u.Rol = yeni;
@@ -283,7 +299,11 @@ public sealed class EkipServisi(IDbContextFactory<DumenDbContext> fabrika, Masau
         var u = await db.EkipUyelikleri.Include(x => x.Rol)
             .SingleAsync(x => x.Id == uyelikId && x.EkipId == ekipId && x.Durum == UyelikDurumu.Aktif, ct);
         // Kendi isteğiyle ayrılmak yetki gerektirmez
-        if (u.KullaniciId != Ben) oturum.YetkiGerekli(Yetkiler.UyeYonet);
+        if (u.KullaniciId != Ben)
+        {
+            await YetkiGerekliAsync(db, Yetkiler.UyeYonet, ct);
+            await RoluYonetebilmeliAsync(db, ekipId, u.RolId, ct);
+        }
         if (u.Rol?.YoneticiRoluMu == true) await SonYoneticiDegilAsync(db, ekipId, u.Id, ct);
 
         db.EkipUyelikleri.Remove(u);
@@ -303,10 +323,10 @@ public sealed class EkipServisi(IDbContextFactory<DumenDbContext> fabrika, Masau
 
     public async Task<int> AltEkipKaydetAsync(int id, string ad, CancellationToken ct = default)
     {
-        oturum.YetkiGerekli(Yetkiler.AltEkipYonet);
         var ekipId = oturum.EkipGerekli();
         ad = AdKontrol(ad, "Alt ekibin adı");
         await using var db = await fabrika.CreateDbContextAsync(ct);
+        await YetkiGerekliAsync(db, Yetkiler.AltEkipYonet, ct);
         if (await db.AltEkipler.AnyAsync(a => a.EkipId == ekipId && a.Id != id && a.Ad == ad, ct))
             throw new ArgumentException($"\"{ad}\" adında bir alt ekip zaten var.");
 
@@ -319,9 +339,9 @@ public sealed class EkipServisi(IDbContextFactory<DumenDbContext> fabrika, Masau
 
     public async Task AltEkipSilAsync(int id, CancellationToken ct = default)
     {
-        oturum.YetkiGerekli(Yetkiler.AltEkipYonet);
         var ekipId = oturum.EkipGerekli();
         await using var db = await fabrika.CreateDbContextAsync(ct);
+        await YetkiGerekliAsync(db, Yetkiler.AltEkipYonet, ct);
         var alt = await db.AltEkipler.SingleAsync(a => a.Id == id && a.EkipId == ekipId, ct);
         // Üyeler ekipte kalır, yalnızca alt ekipten çıkar
         foreach (var u in await db.EkipUyelikleri.Where(u => u.AltEkipId == id).ToListAsync(ct))
@@ -335,21 +355,26 @@ public sealed class EkipServisi(IDbContextFactory<DumenDbContext> fabrika, Masau
 
     public async Task<int> RolKaydetAsync(RolTaslakDto t, CancellationToken ct = default)
     {
-        oturum.YetkiGerekli(Yetkiler.RolYonet);
         var ekipId = oturum.EkipGerekli();
         var ad = AdKontrol(t.Ad, "Rolün adı");
         await using var db = await fabrika.CreateDbContextAsync(ct);
+        await YetkiGerekliAsync(db, Yetkiler.RolYonet, ct);
         if (await db.Roller.AnyAsync(r => r.EkipId == ekipId && r.Id != t.Id && r.Ad == ad, ct))
             throw new ArgumentException($"\"{ad}\" adında bir rol zaten var.");
 
         var rol = t.Id == 0 ? db.Roller.Add(new Rol { EkipId = ekipId }).Entity
             : await db.Roller.Include(r => r.Yetkiler).SingleAsync(r => r.Id == t.Id && r.EkipId == ekipId, ct);
+        if (t.Id != 0) await RoluYonetebilmeliAsync(db, ekipId, rol.Id, ct);
         rol.Ad = ad;
         // Yönetici rolünün yalnızca adı değişir; yetkileri ve kapsamı hep tamdır
         if (!rol.YoneticiRoluMu)
         {
-            rol.Kapsam = t.Kapsam;
             var istenen = t.Yetkiler.ToHashSet();
+            // Yeni eklenen yetki ve genişletilen kapsam, rolü düzenleyende de olmalı
+            var eklenen = istenen.Except(rol.Yetkiler.Select(y => y.Kod)).ToList();
+            if (eklenen.Any(k => !oturum.YetkisiVarMi(k)) || (t.Kapsam < oturum.Kapsam && (t.Id == 0 || t.Kapsam < rol.Kapsam)))
+                throw new YetkiYokException(Yetkiler.RolYonet, "Kendinde olmayan bir yetkiyi ya da senden geniş bir kapsamı role veremezsin.");
+            rol.Kapsam = t.Kapsam;
             var yetkiler = await db.Yetkiler.Where(y => istenen.Contains(y.Kod)).ToListAsync(ct);
             rol.Yetkiler.Clear();
             foreach (var y in yetkiler) rol.Yetkiler.Add(y);
@@ -361,11 +386,12 @@ public sealed class EkipServisi(IDbContextFactory<DumenDbContext> fabrika, Masau
 
     public async Task RolSilAsync(int id, CancellationToken ct = default)
     {
-        oturum.YetkiGerekli(Yetkiler.RolYonet);
         var ekipId = oturum.EkipGerekli();
         await using var db = await fabrika.CreateDbContextAsync(ct);
+        await YetkiGerekliAsync(db, Yetkiler.RolYonet, ct);
         var rol = await db.Roller.SingleAsync(r => r.Id == id && r.EkipId == ekipId, ct);
         if (rol.YoneticiRoluMu) throw new ArgumentException("Yönetici rolü silinemez.");
+        await RoluYonetebilmeliAsync(db, ekipId, id, ct);
         var sayi = await db.EkipUyelikleri.CountAsync(u => u.RolId == id && u.Durum == UyelikDurumu.Aktif, ct);
         if (sayi > 0) throw new ArgumentException($"Bu rolde {sayi} kişi var. Önce onlara başka bir rol ver.");
         db.Roller.Remove(rol);
@@ -376,9 +402,9 @@ public sealed class EkipServisi(IDbContextFactory<DumenDbContext> fabrika, Masau
 
     public async Task<string> DavetKodunuYenileAsync(CancellationToken ct = default)
     {
-        oturum.YetkiGerekli(Yetkiler.EkipAyarYonet);
         var ekipId = oturum.EkipGerekli();
         await using var db = await fabrika.CreateDbContextAsync(ct);
+        await YetkiGerekliAsync(db, Yetkiler.EkipAyarYonet, ct);
         var ekip = await db.Ekipler.SingleAsync(e => e.Id == ekipId, ct);
         ekip.DavetKodu = await YeniKodAsync(db, ct);
         await db.SaveChangesAsync(ct);
@@ -387,16 +413,47 @@ public sealed class EkipServisi(IDbContextFactory<DumenDbContext> fabrika, Masau
 
     public async Task AdDegistirAsync(string ad, CancellationToken ct = default)
     {
-        oturum.YetkiGerekli(Yetkiler.EkipAyarYonet);
         var ekipId = oturum.EkipGerekli();
         ad = AdKontrol(ad, "Ekibin adı");
         await using var db = await fabrika.CreateDbContextAsync(ct);
+        await YetkiGerekliAsync(db, Yetkiler.EkipAyarYonet, ct);
         (await db.Ekipler.SingleAsync(e => e.Id == ekipId, ct)).Ad = ad;
         await db.SaveChangesAsync(ct);
         await EkipOturumu.YukleAsync(db, oturum, ekipId, ct);
     }
 
     // ---------- Yardımcılar ----------
+
+    /// <summary>Yetkiyi denetler; oturumdaki yetkiler eskimişse (rol değişmiş, üye çıkarılmış) işlemi durdurur.</summary>
+    private async Task YetkiGerekliAsync(DumenDbContext db, string yetki, CancellationToken ct)
+    {
+        if (!await EkipOturumu.GuncelMiAsync(db, oturum, ct)) throw new YetkiYokException(yetki, EkipOturumu.DegistiMesaji);
+        oturum.YetkiGerekli(yetki);
+    }
+
+    /// <summary>
+    /// Kimse kendisinden yetkili bir rolü veremez, değiştiremez ve o roldeki kişiyi yönetemez; yoksa yalnızca üye ya da
+    /// rol yönetebilen biri kendini tam yetkili yapabilir. Ekibin en kısıtlı rolü (ör. Üye) her zaman verilebilir.
+    /// </summary>
+    private async Task RoluYonetebilmeliAsync(DumenDbContext db, int ekipId, int? rolId, CancellationToken ct)
+    {
+        if (rolId is null) return;
+        var roller = await db.Roller.AsNoTracking().Where(r => r.EkipId == ekipId)
+            .Select(r => new { r.Id, r.YoneticiRoluMu, r.Kapsam, Yetkiler = r.Yetkiler.Select(y => y.Kod).ToList() }).ToListAsync(ct);
+        var rol = roller.Single(r => r.Id == rolId);
+        var enKisitli = roller.Where(r => !r.YoneticiRoluMu).OrderByDescending(r => r.Kapsam).ThenBy(r => r.Yetkiler.Count).FirstOrDefault();
+        if (rol.Id == enKisitli?.Id && !rol.Yetkiler.Any(YonetimYetkisiMi)) return;
+        if (rol.Kapsam < oturum.Kapsam || rol.Yetkiler.Any(y => !oturum.YetkisiVarMi(y)))
+            throw new YetkiYokException(Yetkiler.UyeYonet, "Bu rolün yetkileri seninkinden fazla. Bunu yalnızca daha yetkili biri yapabilir.");
+    }
+
+    private static bool YonetimYetkisiMi(string kod) => kod.StartsWith("Ekip.", StringComparison.Ordinal);
+
+    public async Task<bool> OturumGuncelMiAsync(CancellationToken ct = default)
+    {
+        await using var db = await fabrika.CreateDbContextAsync(ct);
+        return await EkipOturumu.GuncelMiAsync(db, oturum, ct);
+    }
 
     private static string AdKontrol(string ad, string neyin)
     {
@@ -406,18 +463,18 @@ public sealed class EkipServisi(IDbContextFactory<DumenDbContext> fabrika, Masau
         return ad;
     }
 
-    /// <summary>"dmn 4k7p", "DMN-4K7P" gibi yazımları aynı koda çevirir.</summary>
+    /// <summary>"dmn 4k7p9xwb", "DMN-4K7P9XWB" gibi yazımları aynı koda çevirir. Eski 4 harfli kodlar da geçerlidir.</summary>
     public static string KoduDuzelt(string kod)
     {
         var temiz = new string(kod.ToUpperInvariant().Where(char.IsLetterOrDigit).ToArray());
-        return temiz.Length == 7 && temiz.StartsWith("DMN") ? $"DMN-{temiz[3..]}" : temiz.Length > 0 ? kod.Trim().ToUpperInvariant() : "";
+        return temiz.Length is 7 or 3 + KodUzunlugu && temiz.StartsWith("DMN") ? $"DMN-{temiz[3..]}" : temiz.Length > 0 ? kod.Trim().ToUpperInvariant() : "";
     }
 
     private static async Task<string> YeniKodAsync(DumenDbContext db, CancellationToken ct)
     {
         while (true)
         {
-            var kod = "DMN-" + new string(Enumerable.Range(0, 4).Select(_ => KodHarfleri[RandomNumberGenerator.GetInt32(KodHarfleri.Length)]).ToArray());
+            var kod = "DMN-" + new string(Enumerable.Range(0, KodUzunlugu).Select(_ => KodHarfleri[RandomNumberGenerator.GetInt32(KodHarfleri.Length)]).ToArray());
             if (!await db.Ekipler.IgnoreQueryFilters().AnyAsync(e => e.DavetKodu == kod, ct)) return kod;
         }
     }

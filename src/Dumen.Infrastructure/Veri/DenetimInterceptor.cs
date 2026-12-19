@@ -1,5 +1,7 @@
 using Dumen.Application.Oturum;
 using Dumen.Domain.Ortak;
+using Dumen.Domain.Varliklar;
+using Dumen.Infrastructure.Servisler;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 
@@ -16,11 +18,27 @@ public sealed class DenetimInterceptor(IOturum oturum) : SaveChangesInterceptor
         return sonuc;
     }
 
-    public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
+    public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
         DbContextEventData e, InterceptionResult<int> sonuc, CancellationToken ct = default)
     {
+        await YetkiGuncelOlmaliAsync(e.Context, ct);
         Doldur(e.Context);
-        return ValueTask.FromResult(sonuc);
+        return sonuc;
+    }
+
+    /// <summary>
+    /// Yetkiler girişte okunup bellekte tutulur. Ekipten çıkarılan ya da rolü değişen kişi açık kalan pencereden
+    /// kayıt yapamasın diye proje ve görev verisi kaydedilmeden önce üyelik veritabanından doğrulanır.
+    /// Hesap ve ekip kayıtlarını ilgili servisler kendileri denetler.
+    /// </summary>
+    private async Task YetkiGuncelOlmaliAsync(DbContext? db, CancellationToken ct)
+    {
+        if (db is not DumenDbContext dumen || oturum.EkipId is null) return;
+        var denetlenecek = db.ChangeTracker.Entries<VarlikTabani>().Any(g =>
+            g.State is EntityState.Added or EntityState.Modified or EntityState.Deleted
+            && g.Entity is not (Kullanici or Ekip or EkipUyeligi or AltEkip or Rol or Yetki));
+        if (denetlenecek && !await EkipOturumu.GuncelMiAsync(dumen, oturum, ct))
+            throw new YetkiYokException("", EkipOturumu.DegistiMesaji);
     }
 
     private void Doldur(DbContext? db)

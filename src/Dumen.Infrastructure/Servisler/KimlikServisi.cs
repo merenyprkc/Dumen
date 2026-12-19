@@ -17,6 +17,7 @@ public sealed partial class KimlikServisi(
     private const int AzamiHataliGiris = 5;
     private static readonly TimeSpan KilitSuresi = TimeSpan.FromMinutes(15);
     private const int EnKisaSifre = 8;
+    private const string GirisHatali = "E-posta, kullanıcı adı ya da şifre hatalı. Hesabın yoksa aşağıdan \"Kaydol\"a tıkla.";
 
     public async Task<GirisSonucu> GirisYapAsync(string kullaniciAdi, string sifre, CancellationToken ct = default)
     {
@@ -25,23 +26,22 @@ public sealed partial class KimlikServisi(
         var k = await db.Kullanicilar
             .FirstOrDefaultAsync(x => x.KullaniciAdi == giris || x.Eposta == giris, ct); // kullanıcı adı ya da e-posta
 
+        // Hesabın olup olmadığı mesajdan da cevap süresinden de anlaşılmasın
         if (k is null || !k.AktifMi)
-            return GirisSonucu.Hatali("Bu e-posta ya da kullanıcı adıyla bir hesap yok. Hesabın yoksa aşağıdan \"Kaydol\"a tıkla.");
+        {
+            hasher.HashPassword(new Kullanici(), sifre);
+            return GirisSonucu.Hatali(GirisHatali);
+        }
 
-        if (k.KilitBitisTarihi is { } kilit && kilit > DateTime.Now)
-            return GirisSonucu.Hatali($"Hesap kilitli. {kilit:HH:mm} sonrası tekrar deneyin.");
+        var simdi = await SunucuSaati.GetirAsync(db, ct);
+        if (KilitMesaji(k, simdi) is { } kilitli) return GirisSonucu.Hatali(kilitli);
 
         var dogrulama = hasher.VerifyHashedPassword(k, k.SifreHash, sifre);
         if (dogrulama == PasswordVerificationResult.Failed)
         {
-            k.BasarisizGirisSayisi++;
-            if (k.BasarisizGirisSayisi >= AzamiHataliGiris)
-            {
-                k.KilitBitisTarihi = DateTime.Now.Add(KilitSuresi);
-                k.BasarisizGirisSayisi = 0;
-            }
+            HataliDenemeSay(k, simdi);
             await db.SaveChangesAsync(ct);
-            return GirisSonucu.Hatali("E-posta, kullanıcı adı ya da şifre hatalı.");
+            return GirisSonucu.Hatali(GirisHatali);
         }
 
         if (dogrulama == PasswordVerificationResult.SuccessRehashNeeded)
@@ -89,11 +89,29 @@ public sealed partial class KimlikServisi(
 
         await using var db = await fabrika.CreateDbContextAsync(ct);
         var k = await db.Kullanicilar.SingleAsync(x => x.Id == id, ct);
+        var simdi = await SunucuSaati.GetirAsync(db, ct);
+        if (KilitMesaji(k, simdi) is { } kilitli) throw new ArgumentException(kilitli);
         if (hasher.VerifyHashedPassword(k, k.SifreHash, eskiSifre) == PasswordVerificationResult.Failed)
+        {
+            HataliDenemeSay(k, simdi);
+            await db.SaveChangesAsync(ct);
             throw new ArgumentException("Mevcut şifre hatalı.");
+        }
 
+        k.BasarisizGirisSayisi = 0;
         k.SifreHash = hasher.HashPassword(k, yeniSifre);
         await db.SaveChangesAsync(ct);
+    }
+
+    private static string? KilitMesaji(Kullanici k, DateTime simdi) => k.KilitBitisTarihi is { } bitis && bitis > simdi
+        ? $"Çok fazla hatalı deneme yapıldığı için hesap kilitli. {Math.Ceiling((bitis - simdi).TotalMinutes):0} dakika sonra tekrar dene."
+        : null;
+
+    private static void HataliDenemeSay(Kullanici k, DateTime simdi)
+    {
+        if (++k.BasarisizGirisSayisi < AzamiHataliGiris) return;
+        k.KilitBitisTarihi = simdi.Add(KilitSuresi);
+        k.BasarisizGirisSayisi = 0;
     }
 
     private static string Kucult(string s) => s.Trim().ToLowerInvariant();

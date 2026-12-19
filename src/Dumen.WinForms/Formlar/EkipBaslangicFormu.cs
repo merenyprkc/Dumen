@@ -106,7 +106,7 @@ public sealed class EkipBaslangicFormu : XtraForm
     private void KatilGoster()
     {
         var baslik = Baslik("Ekibe katıl", 36);
-        var alt = AltYazi("Ekip yöneticisinden aldığın davet kodunu yaz. Ör. DMN-4K7P", 84);
+        var alt = AltYazi("Ekip yöneticisinden aldığın davet kodunu yaz. Ör. DMN-4K7P9XWB", 84);
         var kod = new TextEdit { Location = new Point(36, 136) };
         kod.Properties.AutoHeight = false;
         kod.Size = new Size(488, 52);
@@ -115,8 +115,8 @@ public sealed class EkipBaslangicFormu : XtraForm
         kod.Properties.Appearance.TextOptions.HAlignment = DevExpress.Utils.HorzAlignment.Center;
         kod.Properties.Appearance.Options.UseTextOptions = true;
         kod.Properties.CharacterCasing = CharacterCasing.Upper;
-        kod.Properties.MaxLength = 12;
-        kod.Properties.NullValuePrompt = "DMN-____";
+        kod.Properties.MaxLength = 16;
+        kod.Properties.NullValuePrompt = "DMN-________";
         kod.Properties.NullValuePromptShowForEmptyValue = true;
 
         var hata = Yazi.Olustur("", Marka.Yazi(9.5f), Marka.Bordo);

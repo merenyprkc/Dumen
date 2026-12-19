@@ -13,7 +13,7 @@ public sealed class GorevDetayServisi(IDbContextFactory<DumenDbContext> fabrika,
     public async Task<IReadOnlyList<DurumDto>> DurumlariGetirAsync(int projeId, CancellationToken ct = default)
     {
         await using var db = await fabrika.CreateDbContextAsync(ct);
-        return await db.IsAkisiDurumlari.AsNoTracking().Where(d => d.ProjeId == projeId)
+        return await db.IsAkisiDurumlari.AsNoTracking().Where(d => d.ProjeId == projeId && d.Proje.EkipId == oturum.EkipId)
             .OrderBy(d => d.Sira).ThenBy(d => d.Id)
             .Select(d => new DurumDto(d.Id, d.Ad, d.Sira, d.KapanisDurumuMu))
             .ToListAsync(ct);
@@ -139,7 +139,7 @@ public sealed class GorevDetayServisi(IDbContextFactory<DumenDbContext> fabrika,
     public async Task<IReadOnlyList<KilometretasiDto>> KilometretaslariAsync(int projeId, CancellationToken ct = default)
     {
         await using var db = await fabrika.CreateDbContextAsync(ct);
-        return await db.Kilometretaslari.AsNoTracking().Where(k => k.ProjeId == projeId).OrderBy(k => k.Tarih)
+        return await db.Kilometretaslari.AsNoTracking().Where(k => k.ProjeId == projeId && k.Proje.EkipId == oturum.EkipId).OrderBy(k => k.Tarih)
             .Select(k => new KilometretasiDto(k.Id, k.Ad, k.Tarih, k.TamamlandiMi)).ToListAsync(ct);
     }
 

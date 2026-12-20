@@ -117,7 +117,7 @@ public class AsistanTestleri
         var (_, onay, arac, _) = await Hazirla();
         (await arac.GorevOlustur([new YeniGorev("A", "Olmayan")])).ShouldContain("Okul sitesi");
         (await arac.GorevOlustur([new YeniGorev("A", "WEB", Atanan: "Veli")])).ShouldContain("Eren Test");
-        (await arac.GorevOlustur([new YeniGorev("A", "WEB", Bitis: "yarın")])).ShouldContain("yyyy-MM-dd");
+        (await arac.GorevOlustur([new YeniGorev("A", "WEB", Bitis: "bir ara")])).ShouldContain("yyyy-MM-dd");
         (await arac.GorevOlustur()).ShouldContain("yeniGorevler");
         onay.Sorulan.ShouldBeEmpty();
     }

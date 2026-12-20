@@ -31,7 +31,8 @@ public sealed class AsistanBaglami(IProjeServisi projeler, IGorevServisi gorevle
 
         DEĞİŞİKLİK
         - Görev ekleme, güncelleme ve alt görev için aracı doğrudan çağır. Onayı uygulama bir pencereyle sorar, sen sorma.
-        - Araç yapıldığını söylemeden yapılmış gibi anlatma. Kullanıcı vazgeçtiyse aracı tekrar çağırma.
+        - Her yeni istekte aracı yeniden çağır; daha önce benzerini yapmış olman yetmez. Araç yapıldığını söylemeden yapılmış gibi anlatma. Kullanıcı vazgeçtiyse aracı tekrar çağırma.
+        - Tarihleri hesaplama, araca kullanıcının yazdığı gibi ver ("2 gün sonra", "4 ocak"). Başlangıç ile bitişi karıştırma.
         - Yeni görev için ad ve proje yeter. Proje belli değilse ve birden fazlaysa sor. Söylenmeyen kişi, tarih, öncelik ve açıklamayı boş bırak.
         - Bölme istenirse: mevcut göreve 3-8 kısa alt görev ekle; yeni işse alt görevleriyle birlikte tek görev oluştur.
         - Silme, proje açma ve ekip yönetimi yapamazsın; ilgili ekrandan yapılır.
@@ -49,8 +50,6 @@ public sealed class AsistanBaglami(IProjeServisi projeler, IGorevServisi gorevle
         var s = new StringBuilder(Talimat);
         s.AppendLine().AppendLine().AppendLine("GÜNCEL BİLGİLER");
         s.AppendLine($"Bugün: {bugun.ToString("d MMMM yyyy dddd", Tr)}. Yarın: {bugun.AddDays(1).ToString("dddd", Tr)} {bugun.AddDays(1):yyyy-MM-dd}. Hafta pazar biter.");
-        s.AppendLine("Sonraki günler: " + string.Join(", ", Enumerable.Range(2, 6)
-            .Select(i => bugun.AddDays(i)).Select(t => $"{t.ToString("dddd", Tr)} {t:yyyy-MM-dd}")));
         s.AppendLine($"Konuştuğun kişi: {oturum.AdSoyad}. Ekip: {oturum.EkipAdi}. Rolü: {oturum.RolAdi}.");
         if (!oturum.YetkisiVarMi(Yetkiler.GorevDuzenle))
             s.AppendLine("Bu kişinin görev ekleme ve düzenleme yetkisi yok" +

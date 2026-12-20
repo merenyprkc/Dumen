@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using System.Globalization;
 using System.Text;
 using Dumen.Application.Dto;
 using Dumen.Application.Oturum;
@@ -16,8 +15,8 @@ public sealed record YeniGorev(
     [property: Description("Görevin ekleneceği projenin adı")] string Proje,
     [property: Description("Varsa açıklama")] string? Aciklama = null,
     [property: Description("Kişinin adı ya da \"ben\"; söylenmediyse null")] string? Atanan = null,
-    [property: Description("yyyy-MM-dd ya da null")] string? Baslangic = null,
-    [property: Description("Son tarih, yyyy-MM-dd ya da null")] string? Bitis = null,
+    [property: Description("Başlangıç tarihi. " + AsistanTarihi.Tarif)] string? Baslangic = null,
+    [property: Description("Son tarih. " + AsistanTarihi.Tarif)] string? Bitis = null,
     [property: Description("Düşük, Normal, Yüksek ya da Acil")] string? Oncelik = null,
     [property: Description("Varsa alt görevler, sırasıyla")] string[]? AltGorevler = null);
 
@@ -29,7 +28,8 @@ public sealed class AsistanAraclari(
     IProjeServisi projeler, IGorevServisi gorevler, IGorevDetayServisi detay, IEkipServisi ekip,
     IOturum oturum, IAsistanOnayi onay, ILogger<AsistanAraclari>? log = null)
 {
-    private const string Vazgecildi = "Kullanıcı onay vermedi, hiçbir değişiklik yapılmadı.";
+    internal const string Yapilamadi = "Yapılamadı: ";
+    internal const string Vazgecildi = "Kullanıcı onay vermedi, hiçbir değişiklik yapılmadı.";
     private const int EnCokSonuc = 25;
 
     /// <summary>Kullanıcının yetkisine göre araçlar; yetkisi olmayan işlem modele hiç gösterilmez.</summary>
@@ -51,6 +51,10 @@ public sealed class AsistanAraclari(
             liste.Add(AIFunctionFactory.Create(GorevGuncelle, "GorevGuncelle"));
         return liste;
     }
+
+    /// <summary>Değiştiren bir aracın sonucu, gerçekten bir şey kaydedildiğini mi söylüyor?</summary>
+    internal static bool YapildiMi(string sonuc) =>
+        !sonuc.StartsWith(Yapilamadi) && !sonuc.StartsWith("0 ") && (sonuc.Contains(" eklendi") || sonuc.Contains(" güncellendi"));
 
     // ---------- Okuyan araçlar ----------
 
@@ -146,7 +150,9 @@ public sealed class AsistanAraclari(
             taslaklar.Add((dto, alt));
             string?[] ayrinti =
             [
-                p.Ad, kisi?.Ad ?? "Atanmadı", dto.BitisTarihi?.ToString("d MMMM dddd", AsistanBaglami.Tr) ?? "Tarih yok",
+                p.Ad, kisi?.Ad ?? "Atanmadı",
+                dto.BaslangicTarihi is { } bas ? "Başlangıç: " + AsistanMetni.Tarih(bas) : null,
+                dto.BitisTarihi is { } bit ? "Bitiş: " + AsistanMetni.Tarih(bit) : "Bitiş tarihi yok",
                 dto.Oncelik == Oncelik.Normal ? null : AsistanMetni.Oncelik(dto.Oncelik) + " öncelik",
             ];
             // Kaydedilecek her şey onay penceresinde görünür
@@ -216,7 +222,8 @@ public sealed class AsistanAraclari(
         [Description("Yeni ad")] string? baslik = null,
         [Description("Yeni açıklama")] string? aciklama = null,
         [Description("Yeni atanan kişinin adı, \"ben\" ya da atamayı kaldırmak için \"kimse\"")] string? atanan = null,
-        [Description("Yeni son tarih, yyyy-MM-dd")] string? bitis = null,
+        [Description("Yeni başlangıç tarihi. " + AsistanTarihi.Tarif)] string? baslangic = null,
+        [Description("Yeni son tarih. " + AsistanTarihi.Tarif)] string? bitis = null,
         [Description("Yeni öncelik: Düşük, Normal, Yüksek ya da Acil")] string? oncelik = null,
         [Description("Yeni durum, örneğin Yapılacak, Devam ediyor, İncelemede, Tamamlandı")] string? durum = null,
         CancellationToken ct = default) => Dene(async () =>
@@ -232,12 +239,18 @@ public sealed class AsistanAraclari(
             if (kisi?.Id != dto.AtananId) farklar.Add($"Atanan: {d.Ozet.AtananAdi ?? "kimse"} → {kisi?.Ad ?? "kimse"}");
             dto.AtananId = kisi?.Id;
         }
+        if (TarihOku(baslangic) is { } tb && tb != dto.BaslangicTarihi?.Date)
+        {
+            farklar.Add($"Başlangıç: {AsistanMetni.Tarih(dto.BaslangicTarihi)} → {AsistanMetni.Tarih(tb)}");
+            dto.BaslangicTarihi = tb;
+        }
         if (TarihOku(bitis) is { } t && t != dto.BitisTarihi?.Date)
         {
-            if (dto.BaslangicTarihi > t) return $"Son tarih, görevin başlangıcından ({AsistanMetni.Tarih(dto.BaslangicTarihi)}) önce olamaz.";
             farklar.Add($"Son tarih: {AsistanMetni.Tarih(dto.BitisTarihi)} → {AsistanMetni.Tarih(t)}");
             dto.BitisTarihi = t;
         }
+        if (dto.BaslangicTarihi > dto.BitisTarihi)
+            return Yapilamadi + $"Son tarih ({AsistanMetni.Tarih(dto.BitisTarihi)}), başlangıçtan ({AsistanMetni.Tarih(dto.BaslangicTarihi)}) önce olamaz.";
         if (Bos(oncelik) is { } o && OncelikOku(o) is var yeni && yeni != dto.Oncelik)
         {
             farklar.Add($"Öncelik: {AsistanMetni.Oncelik(dto.Oncelik)} → {AsistanMetni.Oncelik(yeni)}");
@@ -291,12 +304,12 @@ public sealed class AsistanAraclari(
         try { return await islem(); }
         catch (Exception ex) when (ex is YetkiYokException or ArgumentException)
         {
-            return "Yapılamadı: " + ex.Message;
+            return Yapilamadi + ex.Message;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             log?.LogError(ex, "Asistan aracı çalışırken hata oluştu");
-            return "Yapılamadı: beklenmeyen bir hata oluştu.";
+            return Yapilamadi + "beklenmeyen bir hata oluştu.";
         }
     }
 
@@ -332,14 +345,7 @@ public sealed class AsistanAraclari(
     private static string? Bos(string? s) =>
         string.IsNullOrWhiteSpace(s) || s.Trim().Equals("null", StringComparison.OrdinalIgnoreCase) ? null : s.Trim();
 
-    private static DateTime? TarihOku(string? s)
-    {
-        if (Bos(s) is not { } m) return null;
-        return DateTime.TryParseExact(m, ["yyyy-MM-dd", "yyyy-MM-ddTHH:mm:ss", "dd.MM.yyyy", "d.M.yyyy"],
-            CultureInfo.InvariantCulture, DateTimeStyles.None, out var t)
-            ? t.Date
-            : throw new ArgumentException($"\"{m}\" tarihi anlaşılamadı, yyyy-MM-dd biçiminde ver.");
-    }
+    private static DateTime? TarihOku(string? s) => Bos(s) is { } m ? AsistanTarihi.Oku(m, DateTime.Today) : null;
 
     private static Oncelik OncelikOku(string s) => AsistanArama.Sadelestir(s) switch
     {

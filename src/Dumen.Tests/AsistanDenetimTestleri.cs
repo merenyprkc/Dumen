@@ -1,0 +1,147 @@
+using System.Runtime.CompilerServices;
+using Dumen.AI;
+using Dumen.Application.Dto;
+using Dumen.Domain;
+using Microsoft.Extensions.AI;
+using Microsoft.Extensions.Options;
+
+namespace Dumen.Tests;
+
+/// <summary>Asistan yapmadığı bir değişikliği yapılmış gibi anlatamaz; tarihleri kod hesaplar.</summary>
+public class AsistanDenetimTestleri
+{
+    /// <summary>Sırayla verilen cevapları döner; cevap bir araç çağrısı da olabilir.</summary>
+    private sealed class Senaryo(params AIContent[] cevaplar) : IChatClient
+    {
+        public List<List<ChatMessage>> Istekler { get; } = [];
+
+        public async IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(IEnumerable<ChatMessage> m, ChatOptions? o = null,
+            [EnumeratorCancellation] CancellationToken ct = default)
+        {
+            Istekler.Add(m.ToList());
+            await Task.Yield();
+            yield return new ChatResponseUpdate(ChatRole.Assistant, [cevaplar[Istekler.Count - 1]]);
+        }
+
+        public Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> m, ChatOptions? o = null, CancellationToken ct = default) =>
+            throw new NotSupportedException();
+        public object? GetService(Type t, object? key = null) => null;
+        public void Dispose() { }
+    }
+
+    private sealed class Depo : IAsistanAyarDeposu
+    {
+        public AsistanAyari Getir() => new(AiSaglayiciTuru.Ollama, null, "m");
+        public void Kaydet(AsistanAyari ayar) { }
+    }
+
+    private sealed class Onay(bool kabul) : IAsistanOnayi
+    {
+        public int Sorulan { get; private set; }
+        public Task<IReadOnlyList<int>> SorAsync(AsistanOnerisi o, CancellationToken ct = default)
+        {
+            Sorulan++;
+            return Task.FromResult<IReadOnlyList<int>>(kabul ? [0] : []);
+        }
+        public void Uygulandi(string metin, Func<Task>? geriAl = null) { }
+    }
+
+    private static FunctionCallContent Ekle(string ad, string proje = "Dümen") => new("c" + ad, "GorevOlustur",
+        new Dictionary<string, object?> { ["yeniGorevler"] = new[] { new YeniGorev(ad, proje, Bitis: "2 gün sonra") } });
+
+    private static async Task<(string Cevap, int Gorev, Onay Onay, Senaryo Model)> SorAsync(string soru, bool kabul, params AIContent[] cevaplar)
+    {
+        var t = await TestOrtami.HazirlaAsync();
+        var proje = await t.Projeler.KaydetAsync(new ProjeKaydetDto { Kod = "D", Ad = "Dümen" });
+        var (onay, model) = (new Onay(kabul), new Senaryo(cevaplar));
+        var istemci = new DumenAsistanIstemcisi(new ChatClientBuilder(model).UseFunctionInvocation().Build(),
+            new AsistanAraclari(t.Projeler, t.Gorevler, t.Detay, t.Ekip, t.Oturum, onay),
+            new AsistanBaglami(t.Projeler, t.Gorevler, t.Ekip, t.Oturum), new Depo(), Options.Create(new AiAyarlari()));
+        var cevap = await istemci.GetResponseAsync([
+            new(ChatRole.User, "Dümen projesine rapor görevi ekle"), new(ChatRole.Assistant, "Görev başarıyla eklendi."), new(ChatRole.User, soru)]);
+        return (cevap.Text, (await t.Gorevler.ProjeGorevleriAsync(proje)).Count, onay, model);
+    }
+
+    [Fact]
+    public async Task Arac_cagirmadan_ekledim_derse_uyarilir_ve_gorev_gercekten_eklenir()
+    {
+        var s = await SorAsync("test6 diye görev ekle", true, new TextContent("\"test6\" görevini ekledim."), Ekle("test6"), new TextContent("Görev eklendi."));
+        s.Gorev.ShouldBe(1);
+        s.Onay.Sorulan.ShouldBe(1);
+        s.Cevap.ShouldBe("Görev eklendi.");
+        // İkinci denemede taklit edilen eski "eklendi" cevabı yoktur
+        s.Model.Istekler[1].Select(m => m.Role).ShouldBe([ChatRole.System, ChatRole.User]);
+        s.Model.Istekler[1][^1].Text.ShouldBe("test6 diye görev ekle" + DegisiklikDenetimi.Uyari);
+    }
+
+    [Fact]
+    public async Task Uyariya_ragmen_yapmazsa_kullaniciya_dogrusu_soylenir()
+    {
+        var s = await SorAsync("test6 diye görev ekle", true, new TextContent("Ekledim."), new TextContent("Görev başarıyla eklenmiştir."));
+        s.Gorev.ShouldBe(0);
+        s.Cevap.ShouldStartWith("Bunu yapamadım, hiçbir değişiklik kaydedilmedi.");
+    }
+
+    [Fact]
+    public async Task Onay_verilmezse_ya_da_proje_yoksa_eklendi_denmez()
+    {
+        (await SorAsync("test6 ekle", false, Ekle("test6"), new TextContent("Görev eklendi."))).Cevap.ShouldBe("Onaylamadığın için bir değişiklik yapmadım.");
+        var s = await SorAsync("test6 ekle", true, Ekle("test6", "Olmayan"), new TextContent("Görev eklendi."));
+        s.Gorev.ShouldBe(0);
+        s.Cevap.ShouldContain("\"Olmayan\" adıyla tek bir proje bulunamadı");
+    }
+
+    [Fact]
+    public async Task Soru_sorulan_ve_bilgi_veren_cevaplara_dokunulmaz()
+    {
+        (await SorAsync("bir görev ekle", true, new TextContent("Hangi projeye ekleyeyim?"))).Cevap.ShouldBe("Hangi projeye ekleyeyim?");
+        (await SorAsync("bu hafta hangi görevler eklendi?", true, new TextContent("Rapor görevi eklendi."))).Cevap.ShouldBe("Rapor görevi eklendi.");
+    }
+
+    [Theory]
+    [InlineData("test6 görev ekle", true)]
+    [InlineData("Bana bir görev ekler misin?", true)]
+    [InlineData("bitişini 4 ocak yap", true)]
+    [InlineData("önceliği yüksek olsun", true)]
+    [InlineData("Raporu Ali'ye atayabilir misin", true)]
+    [InlineData("Hangi görevlerim gecikti?", false)]
+    [InlineData("Projeyi özetle", false)]
+    [InlineData("az önce ne ekledin?", false)]
+    public void Degisiklik_istegi_taninir(string mesaj, bool beklenen) =>
+        DegisiklikDenetimi.IstekMi([new(ChatRole.User, mesaj)]).ShouldBe(beklenen);
+
+    [Theory]
+    [InlineData("\"test6 görev\" isimli görevi ekledim.", true)]
+    [InlineData("Görev başarıyla eklenmiştir.", true)]
+    [InlineData("Görevi Ali'ye atadım.", true)]
+    [InlineData("Son tarih güncellendi.", true)]
+    [InlineData("Hangi projeye ekleyeyim?", false)]
+    [InlineData("Bunun için yetkin yok.", false)]
+    public void Yapildi_iddiasi_taninir(string cevap, bool beklenen) => DegisiklikDenetimi.YapildiDiyorMu(cevap).ShouldBe(beklenen);
+
+    [Theory] // Bugün: 20 Aralık 2026 Pazar
+    [InlineData("2 gün sonra", "2026-12-22")]
+    [InlineData("iki gün sonra", "2026-12-22")]
+    [InlineData("yarın", "2026-12-21")]
+    [InlineData("4 ocak", "2027-01-04")]
+    [InlineData("4 Ocak'ta", "2027-01-04")]
+    [InlineData("4 Ocak 2027 Pazartesi", "2027-01-04")]
+    [InlineData("25 aralık", "2026-12-25")]
+    [InlineData("20 Aralık", "2026-12-20")]
+    [InlineData("cuma", "2026-12-25")]
+    [InlineData("Cumaya", "2026-12-25")]
+    [InlineData("pazar günü", "2026-12-27")]
+    [InlineData("haftaya", "2026-12-27")]
+    [InlineData("1 ay sonra", "2027-01-20")]
+    [InlineData("2027-01-04", "2027-01-04")]
+    [InlineData("04.01.2027", "2027-01-04")]
+    public void Tarih_ifadeleri_dogru_hesaplanir(string metin, string beklenen) =>
+        AsistanTarihi.Oku(metin, new DateTime(2026, 12, 20)).ToString("yyyy-MM-dd").ShouldBe(beklenen);
+
+    [Theory]
+    [InlineData("bir ara")]
+    [InlineData("31 şubat")]
+    [InlineData("2023-10-05")]
+    public void Anlasilmayan_ya_da_uydurma_tarih_reddedilir(string metin) =>
+        Should.Throw<ArgumentException>(() => AsistanTarihi.Oku(metin, new DateTime(2026, 12, 20)));
+}

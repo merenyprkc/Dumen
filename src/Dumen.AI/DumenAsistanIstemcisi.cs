@@ -18,14 +18,8 @@ public sealed class DumenAsistanIstemcisi(
     public override async Task<ChatResponse> GetResponseAsync(
         IEnumerable<ChatMessage> mesajlar, ChatOptions? secenekler = null, CancellationToken ct = default)
     {
-        try
-        {
-            return await base.GetResponseAsync(await HazirlaAsync(mesajlar, ct), Secenekler(secenekler), ct);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            return new ChatResponse(new ChatMessage(ChatRole.Assistant, HataMesaji(ex)));
-        }
+        // Denetim ve hata mesajları iki yolda da aynı olsun diye akıştan toplanır
+        return await GetStreamingResponseAsync(mesajlar, secenekler, ct).ToChatResponseAsync(ct);
     }
 
     public override async IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
@@ -42,8 +36,7 @@ public sealed class DumenAsistanIstemcisi(
                 try
                 {
                     // Hata, akış kurulurken de ilk okumada da fırlayabilir; ikisi de burada yakalanır
-                    e ??= base.GetStreamingResponseAsync(await HazirlaAsync(mesajlar, ct), Secenekler(secenekler), ct)
-                        .GetAsyncEnumerator(ct);
+                    e ??= DenetleAsync(await HazirlaAsync(mesajlar, ct), Secenekler(secenekler), ct).GetAsyncEnumerator(ct);
                     if (await e.MoveNextAsync()) parca = e.Current;
                     else
                     {
@@ -65,6 +58,46 @@ public sealed class DumenAsistanIstemcisi(
         finally
         {
             if (e is not null) await e.DisposeAsync();
+        }
+    }
+
+    /// <summary>
+    /// Değişiklik isteklerinde cevap metnini sonuna kadar bekletir. Model hiçbir şey yapmadan "ekledim" derse bir kez uyarılıp
+    /// yeniden denenir; yine yapmazsa kullanıcıya gerçek durum söylenir. Diğer sorularda cevap olduğu gibi akar.
+    /// </summary>
+    private async IAsyncEnumerable<ChatResponseUpdate> DenetleAsync(
+        List<ChatMessage> mesajlar, ChatOptions secenekler, [EnumeratorCancellation] CancellationToken ct)
+    {
+        if (!DegisiklikDenetimi.IstekMi(mesajlar))
+        {
+            await foreach (var p in base.GetStreamingResponseAsync(mesajlar, secenekler, ct)) yield return p;
+            yield break;
+        }
+
+        for (var deneme = 1; ; deneme++)
+        {
+            var izleyici = new DegisiklikDenetimi.Izleyici();
+            var bekleyen = new List<ChatResponseUpdate>();
+            await foreach (var p in base.GetStreamingResponseAsync(mesajlar, secenekler, ct))
+            {
+                izleyici.Ekle(p.Contents);
+                if (p.Text.Length > 0) bekleyen.Add(p);
+                else yield return p;
+            }
+
+            var metin = string.Concat(bekleyen.Select(p => p.Text));
+            if (izleyici.Yapildi || !DegisiklikDenetimi.YapildiDiyorMu(metin))
+            {
+                foreach (var p in bekleyen) yield return p;
+                yield break;
+            }
+            log?.LogWarning("Model yapmadığı bir değişikliği yapılmış gibi anlattı (deneme {Deneme})", deneme);
+            if (izleyici.Denendi || deneme == 2)
+            {
+                yield return new ChatResponseUpdate(ChatRole.Assistant, izleyici.DogruCevap());
+                yield break;
+            }
+            mesajlar = DegisiklikDenetimi.YenidenDene(mesajlar);
         }
     }
 

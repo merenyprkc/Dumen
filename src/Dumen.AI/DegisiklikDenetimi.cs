@@ -21,14 +21,33 @@ internal static partial class DegisiklikDenetimi
     [GeneratedRegex(@"\b(ekle|olustur|guncelle|degistir|ata|bol|tasi|isaretle|ayarla|kaydet|kaydol|ertele|planla)\w{0,4}?(dim|dum|tim|tum|di|du|ti|tu|mistir|mustur|mis|mus)\b")]
     private static partial Regex Iddia();
 
-    /// <summary>Son mesaj bir değişiklik isteği mi, ya da asistanın sorduğu bir sorunun ("Hangi projeye?") yanıtı mı?</summary>
+    /// <summary>
+    /// Son mesaj bir değişiklik isteği mi? Asistanın sorusuna ("Hangi projeye?") verilen yanıt ve yapılamayan bir isteğin
+    /// düzeltmesi ("Test Hesap.") de istek sayılır.
+    /// </summary>
     public static bool IstekMi(IReadOnlyList<ChatMessage> mesajlar)
     {
         var i = mesajlar.ToList().FindLastIndex(m => m.Role == ChatRole.User);
         if (i < 0) return false;
         var son = AsistanArama.Sadelestir(mesajlar[i].Text);
         if (Istek().IsMatch(son)) return true;
-        return !son.EndsWith('?') && i > 0 && mesajlar[i - 1].Role == ChatRole.Assistant && mesajlar[i - 1].Text.TrimEnd().EndsWith('?');
+        if (son.EndsWith('?') || i == 0 || mesajlar[i - 1].Role != ChatRole.Assistant) return false;
+        return mesajlar[i - 1].Text.TrimEnd().EndsWith('?')
+               || (i > 1 && Istek().IsMatch(AsistanArama.Sadelestir(mesajlar[i - 2].Text)) && !YapildiDiyorMu(mesajlar[i - 1].Text));
+    }
+
+    /// <summary>Kullanıcının son isteği; asistanın sorusuna verdiği kısa yanıtlar ("Dümen projesine") asıl istekle birleştirilir.</summary>
+    public static IReadOnlyList<string> IstekMetinleri(IEnumerable<ChatMessage> mesajlar)
+    {
+        var sonuc = new List<string>();
+        foreach (var m in mesajlar.Reverse())
+        {
+            if (m.Role == ChatRole.Assistant && YapildiDiyorMu(m.Text)) break;
+            if (m.Role != ChatRole.User || string.IsNullOrWhiteSpace(m.Text)) continue;
+            sonuc.Add(m.Text.Replace(Uyari, ""));
+            if (Istek().IsMatch(AsistanArama.Sadelestir(sonuc[^1]))) break;
+        }
+        return sonuc;
     }
 
     /// <summary>
@@ -48,7 +67,18 @@ internal static partial class DegisiklikDenetimi
     }
 
     /// <summary>Cevap bir değişikliğin yapıldığını mı söylüyor?</summary>
-    public static bool YapildiDiyorMu(string cevap) => Iddia().IsMatch(AsistanArama.Sadelestir(cevap));
+    public static bool YapildiDiyorMu(string cevap) =>
+        Iddia().Matches(AsistanArama.Sadelestir(cevap)).Any(m => !Olumsuz().IsMatch(m.Value));
+
+    // "ekleyemedim", "eklenmedi", "güncellenmemiş"
+    [GeneratedRegex("m[ea](dim|dum|di|du|mistir|mis)$")]
+    private static partial Regex Olumsuz();
+
+    /// <summary>Model aracı çağırmak yerine onayı kendisi mi soruyor? Onay yalnızca uygulamanın penceresiyle alınır.</summary>
+    public static bool OnaySoruyorMu(string cevap) => OnaySorusu().IsMatch(AsistanArama.Sadelestir(cevap));
+
+    [GeneratedRegex(@"\bonayl(iyor mu|ar mi|ayin|ayiniz|ayabilir mi|a\b)")]
+    private static partial Regex OnaySorusu();
 
     /// <summary>Bir cevap boyunca çalışan araçları izler.</summary>
     public sealed class Izleyici
@@ -58,6 +88,10 @@ internal static partial class DegisiklikDenetimi
 
         public bool Yapildi { get; private set; }
         public bool Denendi { get; private set; }
+
+        /// <summary>İşlem eksik ya da belirsiz bilgi yüzünden yapılamadıysa kullanıcıya sorulacak soru ("Hangi proje için: ...?").</summary>
+        public string? Soru => !Yapildi && _sonHata is { } h && h.StartsWith(AsistanAraclari.Yapilamadi) && h.EndsWith('?')
+            ? h[AsistanAraclari.Yapilamadi.Length..] : null;
 
         public void Ekle(IEnumerable<AIContent> icerikler)
         {

@@ -85,13 +85,20 @@ public sealed class DumenAsistanIstemcisi(
                 else yield return p;
             }
 
+            if (izleyici.Soru is { } soru)
+            {
+                // Küçük modeller bu soruyu karıştırıp yanlış anlatıyor, doğrudan sorulur
+                yield return new ChatResponseUpdate(ChatRole.Assistant, soru);
+                yield break;
+            }
             var metin = string.Concat(bekleyen.Select(p => p.Text));
-            if (izleyici.Yapildi || !DegisiklikDenetimi.YapildiDiyorMu(metin))
+            var onaySoruyor = !izleyici.Denendi && DegisiklikDenetimi.OnaySoruyorMu(metin);
+            if (izleyici.Yapildi || !(onaySoruyor || DegisiklikDenetimi.YapildiDiyorMu(metin)))
             {
                 foreach (var p in bekleyen) yield return p;
                 yield break;
             }
-            log?.LogWarning("Model yapmadığı bir değişikliği yapılmış gibi anlattı (deneme {Deneme})", deneme);
+            log?.LogWarning("Model aracı çağırmadan cevap verdi ya da yapmadığı değişikliği yapılmış gibi anlattı (deneme {Deneme})", deneme);
             if (izleyici.Denendi || deneme == 2)
             {
                 yield return new ChatResponseUpdate(ChatRole.Assistant, izleyici.DogruCevap());

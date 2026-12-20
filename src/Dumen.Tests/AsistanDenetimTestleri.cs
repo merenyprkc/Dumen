@@ -88,7 +88,7 @@ public class AsistanDenetimTestleri
         (await SorAsync("test6 ekle", false, Ekle("test6"), new TextContent("Görev eklendi."))).Cevap.ShouldBe("Onaylamadığın için bir değişiklik yapmadım.");
         var s = await SorAsync("test6 ekle", true, Ekle("test6", "Olmayan"), new TextContent("Görev eklendi."));
         s.Gorev.ShouldBe(0);
-        s.Cevap.ShouldContain("\"Olmayan\" adıyla tek bir proje bulunamadı");
+        s.Cevap.ShouldContain("\"Olmayan\" adıyla tek bir proje bulamadım");
     }
 
     [Fact]
@@ -117,7 +117,114 @@ public class AsistanDenetimTestleri
     [InlineData("Son tarih güncellendi.", true)]
     [InlineData("Hangi projeye ekleyeyim?", false)]
     [InlineData("Bunun için yetkin yok.", false)]
+    [InlineData("Görevi ekleyemedim.", false)]
+    [InlineData("Görev eklenmedi.", false)]
     public void Yapildi_iddiasi_taninir(string cevap, bool beklenen) => DegisiklikDenetimi.YapildiDiyorMu(cevap).ShouldBe(beklenen);
+
+    [Fact]
+    public void Yapilamayan_istegin_duzeltmesi_de_istek_sayilir()
+    {
+        ChatMessage[] konusma(string cevap) => [new(ChatRole.User, "Test Hesabı için görev ekle"), new(ChatRole.Assistant, cevap), new(ChatRole.User, "Test Hesap.")];
+        DegisiklikDenetimi.IstekMi(konusma("Bu adda bir üye bulunamadı.")).ShouldBeTrue();
+        DegisiklikDenetimi.IstekMi(konusma("Görevi ekledim.")).ShouldBeFalse();
+    }
+
+    // Ekipte birbirine benzeyen iki hesap var
+    [Theory]
+    [InlineData("Test Hesap", "Test Hesap")]
+    [InlineData("Test Hesabı", "Test Hesap")]
+    [InlineData("test hesabına", "Test Hesap")]
+    [InlineData("Test Hesap'a", "Test Hesap")]
+    [InlineData("Tst Hesap", "Test Hesap")]
+    [InlineData("Test2 Hesap", "Test2 Hesabı")]
+    [InlineData("Test2", "Test2 Hesabı")]
+    [InlineData("Ayşe'ye", "Ayşe Yılmaz")]
+    [InlineData("Ayseye", "Ayşe Yılmaz")]
+    [InlineData("Yılmaz'ın", "Ayşe Yılmaz")]
+    [InlineData("Test", null)]
+    [InlineData("Hesap", "Test Hesap")]
+    [InlineData("Test3 Hesap", null)]
+    [InlineData("Mehmet", null)]
+    public void Isim_ek_ve_yazim_farkina_ragmen_bulunur(string aranan, string? beklenen) =>
+        AsistanArama.Bul(["Test Hesap", "Test2 Hesabı", "Ayşe Yılmaz", "Ahmet Kaya"], x => x, aranan).ShouldBe(beklenen);
+
+    [Theory]
+    [InlineData("Test Hesabı için Test6 görev isimli bir görev ekle", "Test6 görev", "Test Hesap")]
+    [InlineData("Test Hesap.", "Test6", "Test Hesap")]
+    [InlineData("Test Hesabına Test6 diye görev ekle", "Test6", "Test Hesap")]
+    [InlineData("Ayşe'ye Dümen projesinde bir görev ekle", "Test6", "Ayşe Yılmaz")]
+    [InlineData("Ayşe Yılmaz için rapor görevi ekle", "Rapor", "Ayşe Yılmaz")]
+    [InlineData("Ayşe'ye mail at diye görev ekle", "Ayşe'ye mail at", null)]
+    [InlineData("Ayşe ile toplantı görevi ekle", "Toplantı", null)]
+    [InlineData("Ayşe'nin projesine görev ekle", "Rapor", null)]
+    [InlineData("Dümen projesine", "Test6", null)]
+    [InlineData("Sunum için görev ekle", "Sunum", null)]
+    public void Gorevin_kime_verildigi_cumleden_bulunur(string istek, string gorevAdi, string? beklenen) =>
+        AsistanArama.KimeBul(["Test Hesap", "Ayşe Yılmaz", "Ahmet Kaya"], x => x, istek, gorevAdi).ShouldBe(beklenen);
+
+    [Fact]
+    public void Soruya_verilen_yanit_asil_istekle_birlikte_okunur()
+    {
+        ChatMessage[] m = [new(ChatRole.User, "Ayşe için A ekle"), new(ChatRole.Assistant, "A eklendi."),
+            new(ChatRole.User, "Ali için B ekle"), new(ChatRole.Assistant, "Hangi proje için: X ya da Y?"), new(ChatRole.User, "X projesine")];
+        DegisiklikDenetimi.IstekMetinleri(m).ShouldBe(["X projesine", "Ali için B ekle"]);
+    }
+
+    [Theory]
+    [InlineData("Onaylıyor musunuz?", true)]
+    [InlineData("Lütfen onaylayın:", true)]
+    [InlineData("Hangi projeye ekleyeyim?", false)]
+    public void Modelin_kendi_onay_sorusu_taninir(string cevap, bool soruyor) => DegisiklikDenetimi.OnaySoruyorMu(cevap).ShouldBe(soruyor);
+
+    [Theory]
+    [InlineData("Dumen projesi", "Dumen")]
+    [InlineData("Dümen Projesine", "Dumen")]
+    [InlineData("Okul sitesinde", "Okul sitesi")]
+    public void Proje_adi_ekli_yazilinca_da_bulunur(string aranan, string beklenen) =>
+        AsistanArama.Bul(["Dumen", "Okul sitesi", "Mobil uygulama"], x => x, aranan).ShouldBe(beklenen);
+
+    private static readonly ChatOptions Araclar = new() { Tools = [AIFunctionFactory.Create((string x) => x, "GorevOlustur")] };
+
+    [Theory] // İlki Eren'in ekranında görünen metin: listenin "]" işareti eksik
+    [InlineData("{\"name\": \"GorevOlustur\", \"arguments\": {\"yeniGorevler\": [{\"baslik\": \"Test6\", \"proje\": \"Dumen\", \"bitis\": \"31 Ocak\"}}}")]
+    [InlineData("{\"name\": \"GorevOlustur\", \"arguments\": {\"yeniGorevler\": [{\"baslik\": \"Test6\"}]")]
+    [InlineData("{\"name\": \"GorevOlustur\", \"arguments\": {\"yeniGorevler\": [{\"baslik\": \"Test6\"}]}}}}")]
+    [InlineData("```json\n{\"name\": \"GorevOlustur\", \"arguments\": {\"yeniGorevler\": [{\"baslik\": \"Test6\"}]}}\n```\nGörevi ekledim.")]
+    [InlineData("{\"type\":\"function\",\"function\":{\"name\": \"GorevOlustur\", \"arguments\": \"{\\\"yeniGorevler\\\": [{\\\"baslik\\\": \\\"Test6\\\"}]}\"}}")]
+    public void Bozuk_yazilmis_arac_cagrisi_da_cozulur(string metin)
+    {
+        var c = MetinAracCagrisi.Coz(metin, Araclar).ShouldHaveSingleItem().ShouldBeOfType<FunctionCallContent>();
+        c.Arguments!["yeniGorevler"].ShouldBeOfType<System.Text.Json.JsonElement>()[0].GetProperty("baslik").GetString().ShouldBe("Test6");
+    }
+
+    private sealed class Akis(params string[] parcalar) : IChatClient
+    {
+        public async IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(IEnumerable<ChatMessage> m, ChatOptions? o = null,
+            [EnumeratorCancellation] CancellationToken ct = default)
+        {
+            await Task.Yield();
+            foreach (var p in parcalar) yield return new ChatResponseUpdate(ChatRole.Assistant, p);
+        }
+        public Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> m, ChatOptions? o = null, CancellationToken ct = default) => throw new NotSupportedException();
+        public object? GetService(Type t, object? key = null) => null;
+        public void Dispose() { }
+    }
+
+    private static Task<ChatResponse> AkisSonucu(params string[] parcalar) => new MetinAracCagrisi(new Akis(parcalar)).GetResponseAsync([], Araclar);
+
+    [Fact]
+    public async Task Yazidan_sonra_gelen_cagri_calisir_ve_ham_json_hic_gosterilmez()
+    {
+        var c = await AkisSonucu("Tabii, ", "ekliyorum:\n", "{\"na", "me\": \"GorevOlustur\", \"arguments\": {}}");
+        c.Text.ShouldBe("Tabii, ekliyorum:\n");
+        c.Messages.SelectMany(m => m.Contents).OfType<FunctionCallContent>().Count().ShouldBe(1);
+
+        var bozuk = await AkisSonucu("{\"name\": \"GorevOlustur\", \"arguments\": {\"a\" \"b\"}}");
+        bozuk.Text.ShouldStartWith("İsteğini tam anlayamadım");
+        bozuk.Text.ShouldNotContain("{");
+
+        (await AkisSonucu("Sonuç ", "5 < 7 ve `kod`", " tamam.")).Text.ShouldBe("Sonuç 5 < 7 ve `kod` tamam.");
+    }
 
     [Theory] // Bugün: 20 Aralık 2026 Pazar
     [InlineData("2 gün sonra", "2026-12-22")]
@@ -125,6 +232,7 @@ public class AsistanDenetimTestleri
     [InlineData("yarın", "2026-12-21")]
     [InlineData("4 ocak", "2027-01-04")]
     [InlineData("4 Ocak'ta", "2027-01-04")]
+    [InlineData("31 ocak'ta", "2027-01-31")]
     [InlineData("4 Ocak 2027 Pazartesi", "2027-01-04")]
     [InlineData("25 aralık", "2026-12-25")]
     [InlineData("20 Aralık", "2026-12-20")]

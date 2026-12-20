@@ -136,7 +136,8 @@ public sealed class AsistanAraclari(
         {
             if (Bos(y.Baslik) is not { } baslik) return "Her görevin bir adı olmalı.";
             var p = await ProjeBul(y.Proje, ct);
-            var kisi = Bos(y.Atanan) is not { } at || AsistanArama.Esit(at, "kimse") ? null : await KisiBul(at, ct);
+            var kisi = Bos(y.Atanan) is not { } at ? yeniGorevler.Length == 1 ? await IstenenKisi(baslik, ct) : null
+                : AsistanArama.Esit(at, "kimse") ? null : await KisiBul(at, ct);
             var dto = new GorevKaydetDto
             {
                 ProjeId = p.Id, Baslik = baslik, Aciklama = Bos(y.Aciklama), AtananId = kisi?.Id,
@@ -324,13 +325,17 @@ public sealed class AsistanAraclari(
     private async Task<GorevDetayDto> Getir(int id, CancellationToken ct) =>
         await detay.DetayGetirAsync(id, ct) ?? throw new ArgumentException("Bu numarada bir görev yok. Doğru görevi GorevAra ile bul.");
 
-    private async Task<ProjeOzetDto> ProjeBul(string ad, CancellationToken ct)
+    /// <summary>Proje yazılmadıysa ve tek proje varsa onu seçer; seçemezse kullanıcıya sorulacak soruyu hata olarak verir.</summary>
+    private async Task<ProjeOzetDto> ProjeBul(string? ad, CancellationToken ct)
     {
         var liste = await projeler.ListeleAsync(ct: ct);
+        if (Bos(ad) is null && liste.Count == 1) return liste[0];
         return liste.FirstOrDefault(p => AsistanArama.Esit(p.Kod, ad ?? "")) ?? AsistanArama.Bul(liste, p => p.Ad, ad ?? "")
             ?? throw new ArgumentException(liste.Count == 0
                 ? "Ekipte hiç proje yok. Önce Projeler ekranından bir proje açılmalı."
-                : $"\"{ad}\" adıyla tek bir proje bulunamadı. Projeler: {string.Join(", ", liste.Select(p => p.Ad))}.");
+                : Bos(ad) is null
+                    ? $"Hangi proje için: {Secenekler(liste.Select(p => p.Ad))}?"
+                    : $"\"{ad}\" adıyla tek bir proje bulamadım. Hangisini kastettin: {Secenekler(liste.Select(p => p.Ad))}?");
     }
 
     private async Task<SecenekDto> KisiBul(string ad, CancellationToken ct)
@@ -338,7 +343,30 @@ public sealed class AsistanAraclari(
         var liste = await ekip.UyeSecenekleriAsync(ct);
         if (AsistanArama.Sadelestir(ad) is "ben" or "bana" or "kendim" && liste.FirstOrDefault(u => u.Id == oturum.KullaniciId) is { } ben) return ben;
         return AsistanArama.Bul(liste, u => u.Ad, ad)
-            ?? throw new ArgumentException($"\"{ad}\" adıyla tek bir üye bulunamadı. Ekip üyeleri: {string.Join(", ", liste.Select(u => u.Ad))}.");
+            ?? throw new ArgumentException($"\"{ad}\" adıyla tek bir ekip üyesi bulamadım. Kimi kastettin: {Secenekler(liste.Select(u => u.Ad))}?");
+    }
+
+    /// <summary>
+    /// Küçük modeller "Test Hesabı için görev ekle" isteğinde kişiyi araca yazmayı unutuyor; kullanıcının kendi cümlesine bakılır.
+    /// Bulunan kişi onay penceresinde görünür.
+    /// </summary>
+    private async Task<SecenekDto?> IstenenKisi(string gorevAdi, CancellationToken ct)
+    {
+        if (FunctionInvokingChatClient.CurrentContext?.Messages is not { } mesajlar) return null;
+        var liste = await ekip.UyeSecenekleriAsync(ct);
+        foreach (var metin in DegisiklikDenetimi.IstekMetinleri(mesajlar))
+        {
+            if (AsistanArama.Sadelestir(metin) is var sade && (sade.Contains("bana ata") || sade.Contains("benim icin")))
+                return liste.FirstOrDefault(u => u.Id == oturum.KullaniciId);
+            if (AsistanArama.KimeBul(liste, u => u.Ad, metin, gorevAdi) is { } kisi) return kisi;
+        }
+        return null;
+    }
+
+    private static string Secenekler(IEnumerable<string> adlar)
+    {
+        var l = adlar.Take(10).ToList();
+        return l.Count < 2 ? string.Concat(l) : string.Join(", ", l.SkipLast(1)) + " ya da " + l[^1];
     }
 
     /// <summary>Boş metni ve bazı modellerin yazdığı "null" kelimesini boş sayar.</summary>

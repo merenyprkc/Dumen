@@ -35,6 +35,9 @@ public sealed class HizliGorevFormu : XtraForm
     /// <summary>Görevin ekleneceği durum (panoda bir sütundan açılınca o sütun); yoksa projenin ilk durumu.</summary>
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public int? DurumId { get; set; }
+    /// <summary>Açılışta dolu gelecek son tarih (takvimde bir günden açılınca o gün).</summary>
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public DateTime? SonTarih { get => _dtBitis.EditValue as DateTime?; set => _dtBitis.EditValue = value; }
     /// <summary>Eklenen görevin Id'si ("Geri al" için).</summary>
     public int EklenenId { get; private set; }
 

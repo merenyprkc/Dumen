@@ -21,9 +21,7 @@ public sealed class PanelServisi(IDbContextFactory<DumenDbContext> fabrika, IOtu
 
         await using var db = await fabrika.CreateDbContextAsync(ct);
 
-        var gorunurProjeler = db.Projeler.AsNoTracking()
-            .Where(p => !p.SablonMu && !p.ArsivMi &&
-                        (tumu || p.SahibiId == id || p.Uyeler.Any(u => u.KullaniciId == id) || p.Gorevler.Any(g => g.AtananId == id)));
+        var gorunurProjeler = Sorgular.GorunurProjeler(db, oturum);
         var gorunurIdler = gorunurProjeler.Select(p => p.Id);
 
         var benimGorevlerim = db.Gorevler.AsNoTracking()

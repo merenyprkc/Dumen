@@ -31,6 +31,8 @@ internal sealed class TestOrtami
     public GorevServisi Gorevler => new(Db, Oturum);
     public GorevDetayServisi Detay => new(Db, Oturum);
     public PanelServisi Panel => new(Db, Oturum);
+    public TakvimServisi Takvim => new(Db, Oturum);
+    public RaporServisi Rapor => new(Db, Oturum);
     public OrnekVeriServisi OrnekVeri => new(Db, Oturum);
 
     public int Ben { get; private set; }

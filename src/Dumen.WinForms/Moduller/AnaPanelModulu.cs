@@ -24,7 +24,7 @@ public sealed class AnaPanelModulu : XtraUserControl, IYenilenebilir
     private readonly IOturum _oturum;
     private readonly IProjeServisi _projeler;
 
-    private readonly Panel _kaydirma = new() { Dock = DockStyle.Fill, AutoScroll = true, BackColor = Marka.Zemin };
+    private readonly XtraScrollableControl _kaydirma = new() { Dock = DockStyle.Fill, AutoScroll = true, BackColor = Marka.Zemin };
     private readonly LabelControl _lblSelam = Yazi.Olustur("", Marka.Kalin(20f), Marka.Bordo);
     private readonly LabelControl _lblOzet = Yazi.Olustur("", Marka.Yazi(11f), Marka.SoluMetin);
     private readonly LabelControl _lblTarih = Yazi.Olustur("", Marka.Yazi(10.5f), Marka.SoluMetin);

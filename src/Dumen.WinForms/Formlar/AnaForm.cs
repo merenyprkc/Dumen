@@ -286,13 +286,13 @@ public partial class AnaForm : XtraForm
             case "pano": Goster<AnaPanelModulu>(anahtar); break;
             case "projeler": Goster<ProjeListesiModulu>(anahtar); break;
             case "gorevler": Goster(anahtar, () => ActivatorUtilities.CreateInstance<ProjeDetayModulu>(_servisler, 0)); break;
-            case "takvim": Goster(anahtar, () => new YakindaModulu("Takvim", "Görevlerini ve teslim tarihlerini takvimde göreceksin.")); break;
+            case "takvim": Goster<TakvimModulu>(anahtar); break;
             case "ekip": Goster<EkipModulu>(anahtar); break;
             case "istekler":
                 Goster<EkipModulu>("ekip");
                 (AktifEkran as EkipModulu)?.IstekleriGoster();
                 break;
-            case "raporlar": Goster(anahtar, () => new YakindaModulu("Raporlar", "Proje ilerlemesi, iş yükü ve zaman raporları burada olacak.")); break;
+            case "raporlar": Goster<RaporlarModulu>(anahtar); break;
         }
     }
 
@@ -496,16 +496,17 @@ public partial class AnaForm : XtraForm
     /// <summary>Kısa "Yeni görev" penceresini açar (Ctrl+N ile aynı).</summary>
     /// <param name="projeId">Formda seçili gelecek proje.</param>
     /// <param name="durumId">Görevin ekleneceği sütun (durum).</param>
-    public void YeniGorevAc(int? projeId = null, int? durumId = null) => YeniGorev(projeId, durumId);
+    public void YeniGorevAc(int? projeId = null, int? durumId = null, DateTime? sonTarih = null) => YeniGorev(projeId, durumId, sonTarih);
 
     private void YeniGorev() => YeniGorev(null, null);
 
-    private async void YeniGorev(int? projeId, int? durumId)
+    private async void YeniGorev(int? projeId, int? durumId, DateTime? sonTarih = null)
     {
         using var f = ActivatorUtilities.CreateInstance<HizliGorevFormu>(_servisler);
         // Bir proje panosundayken (Ctrl+N dahil) o proje seçili gelir
         f.BaslangicProjeId = projeId ?? (AktifEkran is ProjeDetayModulu { ProjeId: > 0 } pano ? pano.ProjeId : null);
         f.DurumId = durumId;
+        f.SonTarih = sonTarih;
         if (f.ShowDialog(this) != DialogResult.OK) return;
         var id = f.EklenenId;
         var gorevler = _servisler.GetRequiredService<IGorevServisi>();

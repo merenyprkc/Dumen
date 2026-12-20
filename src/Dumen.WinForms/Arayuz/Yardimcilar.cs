@@ -90,27 +90,6 @@ internal sealed class Bildirim : Control
     }
 }
 
-/// <summary>Henüz hazır olmayan ekranlar için yönlendirici boş ekran.</summary>
-internal sealed class YakindaModulu : XtraUserControl
-{
-    public YakindaModulu(string baslik, string aciklama)
-    {
-        BackColor = Marka.Zemin;
-        var kart = new KartPanel { Size = new Size(520, 200), Anchor = AnchorStyles.None };
-        var lblBaslik = Yazi.Olustur(baslik, Marka.Kalin(18f), Marka.Bordo);
-        lblBaslik.Location = new Point(28, 28);
-        var lblAciklama = Yazi.Olustur(aciklama, Marka.Yazi(11f), Marka.SoluMetin);
-        lblAciklama.AutoSizeMode = LabelAutoSizeMode.Vertical;
-        lblAciklama.Width = 460;
-        lblAciklama.Location = new Point(28, 78);
-        var lblNot = Yazi.Olustur("Bu ekran yapım aşamasında.", Marka.Yazi(9.5f), Marka.Kiremit);
-        lblNot.Location = new Point(28, 150);
-        kart.Controls.AddRange([lblBaslik, lblAciklama, lblNot]);
-        Controls.Add(kart);
-        Resize += (_, _) => kart.Location = new Point((Width - kart.Width) / 2, Math.Max(40, (Height - kart.Height) / 3));
-    }
-}
-
 /// <summary>Üst çubuktaki arama kutusunun altında açılan, proje ve görevleri gösteren sonuç listesi.</summary>
 internal sealed class AramaSonuclari
 {

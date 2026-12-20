@@ -36,6 +36,8 @@ public static class DependencyInjection
         services.AddTransient<IGorevServisi, GorevServisi>();
         services.AddTransient<IGorevDetayServisi, GorevDetayServisi>();
         services.AddTransient<IPanelServisi, PanelServisi>();
+        services.AddTransient<ITakvimServisi, TakvimServisi>();
+        services.AddTransient<IRaporServisi, RaporServisi>();
         services.AddTransient<IAyarServisi, AyarServisi>();
         services.AddTransient<IOrnekVeriServisi, OrnekVeriServisi>();
         return services;

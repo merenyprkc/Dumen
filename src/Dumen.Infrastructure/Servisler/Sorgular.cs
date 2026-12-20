@@ -28,6 +28,18 @@ internal static class Sorgular
         }
     }
 
+    /// <summary>
+    /// Pano, takvim ve raporlarda görünen projeler (arşiv ve şablonlar hariç). Yönetici ve Ekip Lideri ekibin bütün
+    /// projelerini görür; Üye yalnızca içinde yer aldığı projeleri.
+    /// </summary>
+    public static IQueryable<Proje> GorunurProjeler(DumenDbContext db, IOturum oturum)
+    {
+        var id = oturum.KullaniciId;
+        var tumu = oturum.Kapsam != RolKapsami.Kendisi;
+        return db.Projeler.AsNoTracking().Where(p => !p.SablonMu && !p.ArsivMi &&
+            (tumu || p.SahibiId == id || p.Uyeler.Any(u => u.KullaniciId == id) || p.Gorevler.Any(g => g.AtananId == id)));
+    }
+
     public static IQueryable<ProjeOzetDto> ProjeOzeti(IQueryable<Proje> sorgu) =>
         sorgu.Select(p => new ProjeOzetDto(
             p.Id, p.Kod, p.Ad,

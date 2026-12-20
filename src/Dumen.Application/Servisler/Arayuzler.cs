@@ -119,6 +119,18 @@ public interface IPanelServisi
     Task<PanelDto> GetirAsync(CancellationToken ct = default);
 }
 
+public interface ITakvimServisi
+{
+    /// <summary>İki tarih arasındaki (ikisi de dahil) son tarihler. Üye yalnızca kendi görevlerini ve projelerini görür.</summary>
+    Task<TakvimDto> GetirAsync(DateTime ilkGun, DateTime sonGun, CancellationToken ct = default);
+}
+
+public interface IRaporServisi
+{
+    /// <summary>Görebildiğim projelerin ve görevlerin raporu. Üye yalnızca kendi görevlerini görür.</summary>
+    Task<RaporDto> GetirAsync(CancellationToken ct = default);
+}
+
 public interface IOrnekVeriServisi
 {
     /// <summary>Oturumdaki ekibe örnek alt ekip, proje ve görev ekler (görevler ekibin üyelerine dağıtılır). Zaten eklenmişse hiçbir şey yapmaz.</summary>

@@ -105,6 +105,7 @@ public class AsistanTestleri
 
         arac.Tumu().Select(a => a.Name).ShouldNotContain("GorevOlustur");
         (await arac.GorevAra(durum: "hepsi")).ShouldNotContain("Benim gizli");
+        (await arac.GorevAra(proje: null, atanan: null, durum: null!, kelime: null)).ShouldNotContain("Yapılamadı");
         (await arac.GorevGuncelle(benim, durum: "Tamamlandı")).ShouldContain("Yapılamadı");
         (await arac.GorevGuncelle(onun, baslik: "Başka ad")).ShouldContain("Yapılamadı");
         onay.Sorulan.ShouldBeEmpty(); // yapılamayacak iş için onay istenmez

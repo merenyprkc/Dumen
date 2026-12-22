@@ -40,12 +40,13 @@ internal static class AsistanMetni
 /// <summary>Adları büyük/küçük harfe ve Türkçe karakterlere takılmadan eşleştirir ("ayse" → "Ayşe Yılmaz").</summary>
 internal static class AsistanArama
 {
-    public static string Sadelestir(string s) => new(s.Trim().ToLower(AsistanBaglami.Tr)
+    /// <summary>Boş değer boş metin sayılır: modeller bazı alanları null gönderebiliyor, veritabanında da boş alan olabiliyor.</summary>
+    public static string Sadelestir(string? s) => new((s ?? "").Trim().ToLower(AsistanBaglami.Tr)
         .Replace('ı', 'i').Normalize(NormalizationForm.FormD)
         .Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark).ToArray());
 
-    public static bool Esit(string a, string b) => Sadelestir(a) == Sadelestir(b);
-    public static bool Icerir(string metin, string parca) => Sadelestir(metin).Contains(Sadelestir(parca));
+    public static bool Esit(string? a, string? b) => Sadelestir(a) == Sadelestir(b);
+    public static bool Icerir(string? metin, string? parca) => Sadelestir(metin).Contains(Sadelestir(parca));
 
     /// <summary>
     /// Sırayla dener: tam eşleşme, içinde geçen, ekli yazılmış ("Test Hesabı", "Ayşe'ye", "Dümen projesi"), tek harf hatalı.

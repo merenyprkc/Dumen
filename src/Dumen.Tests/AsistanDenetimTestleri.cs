@@ -176,6 +176,16 @@ public class AsistanDenetimTestleri
     [InlineData("Hangi projeye ekleyeyim?", false)]
     public void Modelin_kendi_onay_sorusu_taninir(string cevap, bool soruyor) => DegisiklikDenetimi.OnaySoruyorMu(cevap).ShouldBe(soruyor);
 
+    [Fact]
+    public void Bos_deger_hata_vermez()
+    {
+        AsistanArama.Sadelestir(null).ShouldBe("");
+        AsistanArama.Esit(null, "Dumen").ShouldBeFalse();
+        AsistanArama.Icerir("Dumen", null).ShouldBeTrue();
+        AsistanArama.Bul(["Dumen", null!], x => x, "dumen").ShouldBe("Dumen");
+        DegisiklikDenetimi.YapildiDiyorMu(null!).ShouldBeFalse();
+    }
+
     [Theory]
     [InlineData("Dumen projesi", "Dumen")]
     [InlineData("Dümen Projesine", "Dumen")]

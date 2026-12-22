@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -12,11 +12,14 @@
     <PackageReference Include="xunit.runner.visualstudio" />
     <PackageReference Include="Shouldly" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\Dumen.Infrastructure\Dumen.Infrastructure.csproj" />
     <ProjectReference Include="..\Dumen.AI\Dumen.AI.csproj" />
+    <ProjectReference Include="..\Dumen.Istemci\Dumen.Istemci.csproj" />
+    <ProjectReference Include="..\Dumen.Api\Dumen.Api.csproj" />
   </ItemGroup>
 
   <ItemGroup>

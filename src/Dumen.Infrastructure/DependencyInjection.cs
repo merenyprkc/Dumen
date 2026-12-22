@@ -14,26 +14,29 @@ namespace Dumen.Infrastructure;
 
 public static class DependencyInjection
 {
-    /// <summary>Veri erişimi ve iş servislerini kaydeder (iki katmanlı yapı: istemci doğrudan PostgreSQL'e, ör. Supabase'e bağlanır).</summary>
+    /// <summary>Veri erişimi ve iş servislerini kaydeder (sunucuda çalışır; PostgreSQL'e, ör. Supabase'e bağlanır).</summary>
     public static IServiceCollection AddDumenAltyapi(this IServiceCollection services, string baglantiDizesi) =>
         services.AddDumenAltyapi(o => o.UseNpgsql(BaglantiGuvenligi.Uygula(baglantiDizesi), pg => pg.EnableRetryOnFailure(3)));
 
     /// <summary>Veritabanı sağlayıcısı dışarıdan verilir (testler ve ekran denemeleri bellek içi veritabanı kullanır).</summary>
     public static IServiceCollection AddDumenAltyapi(this IServiceCollection services, Action<DbContextOptionsBuilder> saglayici)
     {
-        services.AddSingleton<MasaustuOturum>();
-        services.AddSingleton<IOturum>(sp => sp.GetRequiredService<MasaustuOturum>());
-        services.AddSingleton<DenetimInterceptor>();
+        // Her isteğin kendi oturumu vardır; oturumu kullanan her şey isteğe özel olmalı
+        services.AddScoped<MasaustuOturum>();
+        services.AddScoped<IOturum>(sp => sp.GetRequiredService<MasaustuOturum>());
+        services.AddScoped<DenetimInterceptor>();
 
         services.AddDbContextFactory<DumenDbContext>((sp, o) =>
         {
             saglayici(o);
             o.AddInterceptors(sp.GetRequiredService<DenetimInterceptor>());
-        });
+        }, ServiceLifetime.Scoped);
 
         services.AddSingleton<IPasswordHasher<Kullanici>, PasswordHasher<Kullanici>>();
         services.AddTransient<IVeritabaniHazirlayici, VeritabaniHazirlayici>();
         services.AddTransient<IKimlikServisi, KimlikServisi>();
+        services.AddTransient<OturumServisi>();
+        services.AddTransient<IOturumServisi>(sp => sp.GetRequiredService<OturumServisi>());
         services.AddTransient<IEkipServisi, EkipServisi>();
         services.AddTransient<IProjeServisi, ProjeServisi>();
         services.AddTransient<IGorevServisi, GorevServisi>();
@@ -43,19 +46,18 @@ public static class DependencyInjection
         services.AddTransient<IRaporServisi, RaporServisi>();
         services.AddTransient<IAyarServisi, AyarServisi>();
         services.AddTransient<IOrnekVeriServisi, OrnekVeriServisi>();
-        services.AddTransient<IEkServisi, EkServisi>();
-        services.AddSingleton<IResimDonusturucu, ResimDonusturucu>();
+        services.AddTransient<IEkKayitServisi, EkKayitServisi>();
         services.TryAddSingleton<IDosyaDeposu, KapaliDepo>(); // anahtar yazılınca AddDumenDosyaDeposu ile değişir
         return services;
     }
 
-    /// <summary>Ekler için Supabase Storage. Anahtar yoksa ekler bölümü kapalı kalır ve nasıl açılacağını anlatır.</summary>
+    /// <summary>Ekler için Supabase Storage. Anahtar yoksa ekler bölümü kapalı kalır.</summary>
     public static IServiceCollection AddDumenDosyaDeposu(this IServiceCollection services, DepoAyari ayar)
     {
         if (ayar.Adres is null || ayar.Anahtar is null) return services;
         services.RemoveAll<IDosyaDeposu>();
         services.AddSingleton<IDosyaDeposu>(sp => new SupabaseDeposu(ayar,
-            new HttpClient { Timeout = TimeSpan.FromMinutes(3) }, sp.GetService<ILogger<SupabaseDeposu>>()));
+            new HttpClient { Timeout = TimeSpan.FromSeconds(30) }, sp.GetService<ILogger<SupabaseDeposu>>()));
         return services;
     }
 }

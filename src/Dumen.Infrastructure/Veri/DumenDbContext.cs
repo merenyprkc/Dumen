@@ -9,7 +9,7 @@ namespace Dumen.Infrastructure.Veri;
 
 /// <summary>
 /// Dümen veritabanı. Denetim alanları ve yumuşak silme <see cref="DenetimInterceptor"/> ile doldurulur.
-/// Masaüstünde her işlem için IDbContextFactory ile kısa ömürlü bir örnek açılır.
+/// Her işlem için IDbContextFactory ile kısa ömürlü bir örnek açılır.
 /// Proje, görev, portföy ve etiketler yalnızca oturumdaki ekibe göre süzülür; "Üye" gibi yalnızca kendi
 /// görevlerini gören roller başkasının görevini hiç görmez.
 /// </summary>
@@ -21,6 +21,7 @@ public class DumenDbContext(DbContextOptions<DumenDbContext> options, IOturum? o
     private int? Ben => oturum?.KullaniciId;
 
     public DbSet<Kullanici> Kullanicilar => Set<Kullanici>();
+    public DbSet<OturumAnahtari> OturumAnahtarlari => Set<OturumAnahtari>();
     public DbSet<Ekip> Ekipler => Set<Ekip>();
     public DbSet<AltEkip> AltEkipler => Set<AltEkip>();
     public DbSet<EkipUyeligi> EkipUyelikleri => Set<EkipUyeligi>();

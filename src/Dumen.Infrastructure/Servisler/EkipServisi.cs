@@ -27,7 +27,7 @@ public sealed class EkipServisi(IDbContextFactory<DumenDbContext> fabrika, Masau
     {
         var ben = Ben;
         ad = AdKontrol(ad, "Ekibin adı");
-        roller = roller is { Count: > 0 } ? roller : VarsayilanTaslaklar();
+        roller = roller is { Count: > 0 } ? roller : RolTaslakDto.Varsayilanlar();
         if (roller.Select(r => r.Ad.Trim()).Distinct(StringComparer.CurrentCultureIgnoreCase).Count() != roller.Count)
             throw new ArgumentException("Aynı adda iki rol olamaz.");
 
@@ -56,9 +56,6 @@ public sealed class EkipServisi(IDbContextFactory<DumenDbContext> fabrika, Masau
         await EkipOturumu.YukleAsync(db, oturum, ekip.Id, ct);
         return ekip.Id;
     }
-
-    public static IReadOnlyList<RolTaslakDto> VarsayilanTaslaklar() =>
-        VarsayilanRoller.Tumu.Select((r, i) => new RolTaslakDto(0, r.Ad, r.Kapsam, r.Yetkiler, i == 0)).ToList();
 
     public async Task<string> KatilAsync(string davetKodu, CancellationToken ct = default)
     {

@@ -5,7 +5,12 @@ namespace Dumen.Application.Dto;
 public sealed record KayitDto(string AdSoyad, string Eposta, string KullaniciAdi, string Sifre);
 
 /// <summary>Ekip kurarken ya da Roller ekranında düzenlenen rol. Id 0 ise yeni roldür.</summary>
-public sealed record RolTaslakDto(int Id, string Ad, RolKapsami Kapsam, IReadOnlyList<string> Yetkiler, bool YoneticiRoluMu = false);
+public sealed record RolTaslakDto(int Id, string Ad, RolKapsami Kapsam, IReadOnlyList<string> Yetkiler, bool YoneticiRoluMu = false)
+{
+    /// <summary>Ekip kurulurken önerilen roller; ilki kuranın rolüdür.</summary>
+    public static IReadOnlyList<RolTaslakDto> Varsayilanlar() =>
+        VarsayilanRoller.Tumu.Select((r, i) => new RolTaslakDto(0, r.Ad, r.Kapsam, r.Yetkiler, i == 0)).ToList();
+}
 
 public sealed record EkipSecenekDto(int Id, string Ad, string? RolAdi);
 

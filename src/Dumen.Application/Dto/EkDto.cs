@@ -6,9 +6,22 @@ public sealed record EkDto(int Id, string DosyaAdi, long Boyut, string Yukleyen,
     public bool ResimMi => DosyaTurleri.ResimMi(DosyaAdi);
 }
 
+/// <summary>Tek dosyalık yükleme izni. Ad, sunucunun temizlediği dosya adıdır.</summary>
+public sealed record YuklemeIzniDto(string Adres, string Yol, string Ad);
+
+public sealed record IndirmeIzniDto(string Adres, string Ad);
+
 /// <summary>Dosya adından türünü anlar.</summary>
 public static class DosyaTurleri
 {
+    /// <summary>Eklenebilecek en büyük dosya (Supabase'in ücretsiz planındaki sınırın altında).</summary>
+    public const long EnBuyukBoyut = 25L * 1024 * 1024;
+
+    /// <summary>Boyut uygunsa null, değilse kullanıcıya gösterilecek açıklama.</summary>
+    public static string? BoyutHatasi(long bayt) => bayt <= 0 ? "Dosya boş."
+        : bayt > EnBuyukBoyut ? $"Dosya en çok {Boyut(EnBuyukBoyut)} olabilir; bu dosya {Boyut(bayt)}."
+        : null;
+
     /// <summary>WebP'ye çevrilebilen resimler. GIF (hareketli olabilir) ve SVG olduğu gibi kalır.</summary>
     public static readonly string[] Cevrilebilen = [".jpg", ".jpeg", ".png", ".bmp", ".heic", ".heif", ".tif", ".tiff"];
 

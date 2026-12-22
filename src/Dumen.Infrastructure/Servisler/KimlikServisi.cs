@@ -100,6 +100,8 @@ public sealed partial class KimlikServisi(
 
         k.BasarisizGirisSayisi = 0;
         k.SifreHash = hasher.HashPassword(k, yeniSifre);
+        // Şifre başkasının eline geçtiği için değiştiriliyor olabilir: diğer bilgisayarlardaki oturumlar kapanır
+        db.OturumAnahtarlari.RemoveRange(await db.OturumAnahtarlari.Where(a => a.KullaniciId == id && a.Id != oturum.AnahtarId).ToListAsync(ct));
         await db.SaveChangesAsync(ct);
     }
 

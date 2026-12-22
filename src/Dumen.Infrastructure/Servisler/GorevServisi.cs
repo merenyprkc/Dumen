@@ -56,6 +56,12 @@ public sealed class GorevServisi(IDbContextFactory<DumenDbContext> fabrika, IOtu
             oturum.GorevYetkisiGerekli(Yetkiler.GorevDuzenle, gorev.AtananId);
         }
 
+        // Durum ve üst görev aynı projeden olmalı
+        if (dto.DurumId is { } durum && durum != gorev.DurumId && !await db.IsAkisiDurumlari.AnyAsync(d => d.Id == durum && d.ProjeId == gorev.ProjeId, ct))
+            throw new ArgumentException("Durum bu projede bulunamadı.");
+        if (dto.UstGorevId is { } ust && ust != gorev.UstGorevId && !await db.Gorevler.AnyAsync(g => g.Id == ust && g.ProjeId == gorev.ProjeId, ct))
+            throw new ArgumentException("Üst görev bu projede bulunamadı.");
+
         gorev.UstGorevId = dto.UstGorevId;
         gorev.Baslik = dto.Baslik.Trim();
         gorev.Aciklama = dto.Aciklama;

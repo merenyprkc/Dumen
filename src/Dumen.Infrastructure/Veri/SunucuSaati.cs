@@ -7,5 +7,5 @@ internal static class SunucuSaati
 {
     public static async Task<DateTime> GetirAsync(DumenDbContext db, CancellationToken ct) => db.Database.IsRelational()
         ? (await db.Database.SqlQuery<DateTime>($"SELECT now() AT TIME ZONE 'utc' AS \"Value\"").ToListAsync(ct)).Single()
-        : DateTime.UtcNow;
+        : DateTime.SpecifyKind(DateTime.UtcNow, DateTimeKind.Unspecified);
 }

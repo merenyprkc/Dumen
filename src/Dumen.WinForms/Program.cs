@@ -5,8 +5,7 @@ using DevExpress.XtraEditors;
 using Dumen.AI;
 using Dumen.Application.Oturum;
 using Dumen.Application.Servisler;
-using Dumen.Infrastructure;
-using Dumen.Infrastructure.Dosyalar;
+using Dumen.Istemci;
 using Dumen.WinForms.Formlar;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -49,8 +48,6 @@ internal static class Program
                 AIExtensionsContainerDesktop.Default.RegisterChatClient(
                     host.Services.GetRequiredService<DumenAsistanIstemcisi>());
 
-            if (!VeritabaniniHazirla(host.Services)) return;
-
             // Giriş → (ekibi yoksa) Ekip kur / Koda katıl. "Çıkış yap" giriş ekranına döner.
             while (true)
             {
@@ -60,7 +57,7 @@ internal static class Program
                 using var ekip = ActivatorUtilities.CreateInstance<EkipBaslangicFormu>(host.Services, true);
                 var sonuc = ekip.ShowDialog();
                 if (sonuc == DialogResult.OK) break;
-                host.Services.GetRequiredService<MasaustuOturum>().Kapat();
+                OturumuKapat(host.Services);
                 if (sonuc != DialogResult.Abort) return;
             }
 
@@ -83,10 +80,7 @@ internal static class Program
                 yeniden = ana.YenidenAc;
                 ana.Dispose();
             } while (yeniden);
-        }
-        catch (BaglantiYokException ex)
-        {
-            XtraMessageBox.Show(ex.Message, "Dümen", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            OturumuKapat(host.Services);
         }
         catch (Exception ex)
         {
@@ -103,16 +97,12 @@ internal static class Program
     {
         var builder = Host.CreateApplicationBuilder();
         builder.Configuration.SetBasePath(AppContext.BaseDirectory)
-            .AddJsonFile("appsettings.json", optional: false)
+            .AddJsonFile("appsettings.json", optional: true)
             .AddJsonFile("appsettings.Local.json", optional: true);
         builder.Services.AddSerilog();
 
-        var baglanti = builder.Configuration.GetConnectionString("Dumen");
-        if (string.IsNullOrWhiteSpace(baglanti))
-            throw new BaglantiYokException();
-        builder.Services.AddDumenAltyapi(baglanti);
-        builder.Services.AddDumenDosyaDeposu(DepoAyari.Olustur(
-            builder.Configuration["Supabase:Adres"], builder.Configuration["Supabase:Anahtar"], baglanti));
+        // Adres verilmezse yayındaki sunucu kullanılır; kurulumda ayar dosyası gerekmez
+        builder.Services.AddDumenIstemci(builder.Configuration["Sunucu:Adres"]);
         builder.Services.Configure<AiAyarlari>(builder.Configuration.GetSection(AiAyarlari.Bolum));
         builder.Services.AddSingleton<IAsistanAyarDeposu, Arayuz.AsistanAyarDeposu>();
         builder.Services.AddSingleton<IAsistanOnayi, Arayuz.AsistanOnayi>();
@@ -120,36 +110,13 @@ internal static class Program
         return builder.Build();
     }
 
-    private static bool VeritabaniniHazirla(IServiceProvider sp)
-    {
-        try
-        {
-            var hazirlayici = sp.GetRequiredService<IVeritabaniHazirlayici>();
-            Task.Run(() => hazirlayici.HazirlaAsync()).GetAwaiter().GetResult();
-            return true;
-        }
-        catch (Exception ex)
-        {
-            Log.Error(ex, "Veritabanı hazırlanamadı");
-            XtraMessageBox.Show(
-                "Veritabanına bağlanılamadı. İnternet bağlantını ve appsettings.Local.json içindeki bağlantı adresini kontrol et. " +
-                "Supabase projesi bir haftadır kullanılmadıysa duraklatılmış olabilir, Supabase panelinden yeniden başlatman yeterli.\n\n" +
-                ex.GetBaseException().Message,
-                "Dümen", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            return false;
-        }
-    }
-
-    private sealed class BaglantiYokException() : Exception(
-        "Veritabanı bağlantı adresi bulunamadı.\n\n" +
-        "src\\Dumen.WinForms klasöründe appsettings.Local.json dosyası oluşturup içine Supabase bağlantı adresini yazın:\n" +
-        "{ \"ConnectionStrings\": { \"Dumen\": \"Host=...;Password=...\" } }\n\n" +
-        "Adresi ekip yöneticinizden alabilirsiniz.");
+    private static void OturumuKapat(IServiceProvider sp) =>
+        Task.Run(() => sp.GetRequiredService<SunucuBaglantisi>().CikisYapAsync()).GetAwaiter().GetResult();
 
     public static void HataGoster(Exception ex)
     {
         Log.Error(ex, "İşlenmeyen hata");
-        var mesaj = ex is Application.Oturum.YetkiYokException or ArgumentException
+        var mesaj = ex is Application.Oturum.YetkiYokException or ArgumentException or SunucuException or InvalidOperationException { Source: "Dumen.Istemci" }
             ? ex.Message
             : "Beklenmeyen bir hata oluştu:\n" + ex.GetBaseException().Message;
         XtraMessageBox.Show(mesaj, "Dümen", MessageBoxButtons.OK, MessageBoxIcon.Warning);

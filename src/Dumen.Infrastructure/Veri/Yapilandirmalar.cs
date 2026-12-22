@@ -21,6 +21,18 @@ internal sealed class KullaniciYapilandirma : IEntityTypeConfiguration<Kullanici
     }
 }
 
+internal sealed class OturumAnahtariYapilandirma : IEntityTypeConfiguration<OturumAnahtari>
+{
+    public void Configure(EntityTypeBuilder<OturumAnahtari> b)
+    {
+        b.Property(x => x.Ozet).HasMaxLength(64).IsRequired();
+        b.HasOne(x => x.Kullanici).WithMany().HasForeignKey(x => x.KullaniciId);
+        b.HasIndex(x => x.Ozet).IsUnique();
+        // Kullanıcıdaki yumuşak silme filtresiyle aynı: silinen hesabın oturumu da geçersizdir
+        b.HasQueryFilter(x => !x.Kullanici.SilindiMi);
+    }
+}
+
 internal sealed class EkipYapilandirma : IEntityTypeConfiguration<Ekip>
 {
     public void Configure(EntityTypeBuilder<Ekip> b)

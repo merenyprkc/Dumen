@@ -1,27 +1,67 @@
+using System.Globalization;
+using System.Threading.RateLimiting;
 using Dumen.Api;
-using Dumen.Infrastructure.Veri;
+using Dumen.Infrastructure;
+using Dumen.Infrastructure.Dosyalar;
+using Microsoft.AspNetCore.HttpOverrides;
 using Npgsql;
+
+// Mesajlardaki sayı ve tarihler ile ad karşılaştırmaları Türkçe kurallara göre
+CultureInfo.DefaultThreadCurrentCulture = CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.GetCultureInfo("tr-TR");
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Barındırma hizmeti dinlenecek portu PORT değişkeniyle bildirir
 if (Environment.GetEnvironmentVariable("PORT") is { Length: > 0 } port)
     builder.WebHost.UseUrls($"http://0.0.0.0:{port}");
+// Dosyalar sunucudan geçmediği için istekler küçüktür
+builder.WebHost.ConfigureKestrel(k => k.Limits.MaxRequestBodySize = 1024 * 1024);
 
-// Bağlantı adresi (şifreli) yalnızca sunucunun ConnectionStrings__Dumen ortam değişkeninde durur
+// Şifre ve anahtarlar yalnızca sunucunun ortam değişkenlerinde durur: ConnectionStrings__Dumen, Supabase__Anahtar
 var baglanti = builder.Configuration.GetConnectionString("Dumen");
-if (!string.IsNullOrWhiteSpace(baglanti))
-    builder.Services.AddSingleton(NpgsqlDataSource.Create(BaglantiGuvenligi.Uygula(baglanti)));
-builder.Services.AddSingleton<BaglantiOlcumu>();
+if (string.IsNullOrWhiteSpace(baglanti))
+    throw new InvalidOperationException("Veritabanı bağlantı adresi yok. ConnectionStrings__Dumen ortam değişkenini ekleyin.");
+var ayar = new NpgsqlConnectionStringBuilder(baglanti);
+ayar.GssEncryptionMode = GssEncryptionMode.Disable; // Supabase kullanmıyor; her bağlantıda boşuna denenmesin
+ayar.MaxPoolSize = Math.Min(ayar.MaxPoolSize, 10); // Supabase'in ücretsiz planında bağlantı sayısı sınırlı
+
+builder.Services.AddDumenAltyapi(ayar.ConnectionString);
+builder.Services.AddDumenDosyaDeposu(DepoAyari.Olustur(
+    builder.Configuration["Supabase:Adres"], builder.Configuration["Supabase:Anahtar"], baglanti));
+builder.Services.AddSingleton<VeritabaniHazirligi>();
+builder.Services.AddResponseCompression(o => o.EnableForHttps = true);
+builder.Services.Configure<ForwardedHeadersOptions>(o =>
+{
+    o.ForwardedHeaders = ForwardedHeaders.XForwardedFor;
+    o.KnownIPNetworks.Clear();
+    o.KnownProxies.Clear();
+});
+// Şifre denemelerini yavaşlatır; hesap kilidi ayrıca KimlikServisi'nde
+builder.Services.AddRateLimiter(o =>
+{
+    o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    o.AddPolicy(ServisUcNoktasi.GirisSiniri, c => RateLimitPartition.GetFixedWindowLimiter(
+        ServisUcNoktasi.GirisMi(c) ? c.Connection.RemoteIpAddress?.ToString() ?? "?" : "",
+        anahtar => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = anahtar.Length > 0 ? 60 : int.MaxValue,
+            Window = TimeSpan.FromMinutes(1),
+        }));
+});
 
 var app = builder.Build();
+app.UseForwardedHeaders();
+app.UseResponseCompression();
+app.UseRateLimiter();
 
 app.MapGet("/", () => "Dümen sunucusu çalışıyor.");
 app.MapGet("/saglik", () => Results.Ok(new { durum = "calisiyor" }));
-app.MapGet("/olcum", async (BaglantiOlcumu olcum, CancellationToken ct) =>
-{
-    var sonuc = await olcum.OlcAsync(ct);
-    return Results.Json(sonuc, statusCode: sonuc.Basarili ? 200 : 503);
-});
+app.MapPost("/api/{servis}/{metot}", ServisUcNoktasi.CalistirAsync).RequireRateLimiting(ServisUcNoktasi.GirisSiniri);
+
+// Tablolar açılışta güncellenir; veritabanına o an ulaşılamazsa sunucu yine açılır ve ilk istekte tekrar dener
+_ = app.Services.GetRequiredService<VeritabaniHazirligi>().HazirMiAsync();
 
 app.Run();
+
+/// <summary>Testlerin sunucuyu başlatabilmesi için.</summary>
+public partial class Program;

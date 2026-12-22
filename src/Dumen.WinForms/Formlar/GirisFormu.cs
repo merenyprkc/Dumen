@@ -3,6 +3,7 @@ using DevExpress.XtraEditors;
 using DevExpress.XtraEditors.Controls;
 using Dumen.Application.Dto;
 using Dumen.Application.Servisler;
+using Dumen.Istemci;
 using Dumen.WinForms.Arayuz;
 
 namespace Dumen.WinForms.Formlar;
@@ -16,7 +17,11 @@ public sealed class GirisFormu : XtraForm
     private static readonly string HatirlaDosyasi = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Dumen", "son-giris.txt");
 
+    private const string AltMetin = "Dümen · Küçük ekipler ve öğrenci grupları için";
+    private const string UyaniyorMetni = "Sunucu uyanıyor, bu bir dakika kadar sürebilir...";
+
     private readonly IKimlikServisi _kimlik;
+    private readonly SunucuBaglantisi _sunucu;
     private readonly KartPanel _kart = new() { Size = new Size(420, 530) };
     private readonly KartPanel _kayit = new() { Size = new Size(420, 660), Visible = false };
     private readonly TextEdit _txtKullanici = new();
@@ -29,13 +34,14 @@ public sealed class GirisFormu : XtraForm
     private readonly TextEdit _kSifre = new(), _kSifre2 = new();
     private readonly SimpleButton _btnKaydol = Dugme.Birincil("Hesap oluştur", 348, 46);
     private readonly LabelControl _kHata = Yazi.Olustur("", Marka.Yazi(9.5f), Marka.Bordo);
-    private readonly LabelControl _lblAlt = Yazi.Olustur("Dümen · Küçük ekipler ve öğrenci grupları için", Marka.Yazi(9f), Marka.SoluMetin);
+    private readonly LabelControl _lblAlt = Yazi.Olustur(AltMetin, Marka.Yazi(9f), Marka.SoluMetin);
 
-    public GirisFormu(IKimlikServisi kimlik)
+    public GirisFormu(IKimlikServisi kimlik, SunucuBaglantisi sunucu)
     {
 
         IconOptions.Icon = Marka.Simgesi;
         _kimlik = kimlik;
+        _sunucu = sunucu;
         Text = "Dümen - Giriş";
         ClientSize = new Size(640, 760);
         MinimumSize = new Size(520, 740);
@@ -264,6 +270,26 @@ public sealed class GirisFormu : XtraForm
         }
         catch (IOException) { }
         (_txtKullanici.Text.Length > 0 ? (Control)_txtSifre : _txtKullanici).Focus();
+        _ = SunucuyuUyandirAsync();
+    }
+
+    /// <summary>
+    /// Ücretsiz sunucu bir süre kullanılmayınca uyur. Kullanıcı bilgilerini yazarken uyandırılır; uzun sürerse haber verilir.
+    /// </summary>
+    private async Task SunucuyuUyandirAsync()
+    {
+        try
+        {
+            var uyanma = _sunucu.UyandirAsync();
+            if (await Task.WhenAny(uyanma, Task.Delay(2000)) != uyanma && !IsDisposed) { _lblAlt.Text = UyaniyorMetni; Yerlestir(); }
+            await uyanma;
+            if (!IsDisposed) _lblAlt.Text = AltMetin;
+        }
+        catch (SunucuException ex)
+        {
+            if (!IsDisposed) _lblAlt.Text = ex.Message;
+        }
+        if (!IsDisposed) Yerlestir();
     }
 
     private async Task GirisAsync()

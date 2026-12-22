@@ -3,7 +3,6 @@ using Dumen.Application.Dto;
 using Dumen.Application.Oturum;
 using Dumen.Application.Servisler;
 using Dumen.Domain;
-using Dumen.Infrastructure.Servisler;
 using Dumen.WinForms.Arayuz;
 
 namespace Dumen.WinForms.Formlar;
@@ -22,7 +21,7 @@ public sealed class EkipBaslangicFormu : XtraForm
 
     private readonly KartPanel _kart = new() { Size = new Size(560, 600) };
     private readonly System.Windows.Forms.Timer _yokla = new() { Interval = 20_000 };
-    private readonly List<RolTaslakDto> _roller = [.. EkipServisi.VarsayilanTaslaklar()];
+    private readonly List<RolTaslakDto> _roller = [.. RolTaslakDto.Varsayilanlar()];
     private BekleyenIstekDto? _bekleyen;
 
     /// <summary>Ekip menüsünden açılınca doğrudan gösterilecek adım: "kur" ya da "katil".</summary>

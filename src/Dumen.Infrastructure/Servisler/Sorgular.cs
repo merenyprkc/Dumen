@@ -65,4 +65,13 @@ internal static class Sorgular
         if (!await db.EkipUyelikleri.AnyAsync(u => u.EkipId == ekipId && u.KullaniciId == kullaniciId && u.Durum == UyelikDurumu.Aktif, ct))
             throw new ArgumentException("Görev yalnızca ekibin üyelerine atanabilir.");
     }
+
+    /// <summary>Proje sahibi ve üyeleri de ekipten olmalı; yoksa numara deneyerek başka ekiplerdeki kişilerin adı görülebilir.</summary>
+    public static async Task HepsiEkiptenOlmaliAsync(DumenDbContext db, int ekipId, IEnumerable<int> kullanicilar, CancellationToken ct)
+    {
+        var istenen = kullanicilar.Distinct().ToList();
+        var ekipten = await db.EkipUyelikleri.CountAsync(
+            u => u.EkipId == ekipId && u.Durum == UyelikDurumu.Aktif && istenen.Contains(u.KullaniciId), ct);
+        if (ekipten != istenen.Count) throw new ArgumentException("Projeye yalnızca ekibin üyeleri eklenebilir.");
+    }
 }

@@ -21,7 +21,9 @@ public interface IOturum
     bool YetkisiVarMi(string yetkiKodu);
 }
 
-/// <summary>Masaüstü uygulamada tek kullanıcılık oturum; girişten sonra doldurulur.</summary>
+/// <summary>
+/// Bellekteki oturum. Masaüstünde uygulama boyunca tek oturum vardır; sunucuda her istek için oturum anahtarından yeniden kurulur.
+/// </summary>
 public sealed class MasaustuOturum : IOturum
 {
     private HashSet<string> _yetkiler = new(StringComparer.OrdinalIgnoreCase);
@@ -37,6 +39,24 @@ public sealed class MasaustuOturum : IOturum
     public RolKapsami Kapsam { get; private set; } = RolKapsami.Kendisi;
     public int? AltEkipId { get; private set; }
     public IReadOnlySet<int> AltEkipUyeleri => _altEkip;
+
+    /// <summary>Oturum her değiştiğinde artar; sunucu yeni halini masaüstüne göndermesi gerektiğini bundan anlar.</summary>
+    public int Surum { get; private set; }
+
+    /// <summary>Sunucuda: isteğin geldiği oturum anahtarının kaydı.</summary>
+    public int? AnahtarId { get; set; }
+
+    public OturumBilgisi Bilgi(bool eklerHazir) => new(
+        KullaniciId ?? throw new InvalidOperationException("Oturum açık değil."), AdSoyad ?? "", EkipId, EkipAdi, RolAdi, Kapsam,
+        AltEkipId, [.. _altEkip], [.. _yetkiler], eklerHazir);
+
+    /// <summary>Sunucudan gelen oturumu uygular.</summary>
+    public void Uygula(OturumBilgisi b)
+    {
+        if (KullaniciId != b.KullaniciId) Baslat(b.KullaniciId, b.AdSoyad);
+        if (b.EkipId is { } ekipId) EkibeGir(ekipId, b.EkipAdi ?? "", b.RolAdi, b.Kapsam, b.AltEkipId, b.AltEkipUyeleri, b.Yetkiler);
+        else EktenCik();
+    }
 
     /// <summary>Ekip seçilene kadar kullanıcının hiçbir yetkisi yoktur.</summary>
     public void Baslat(int kullaniciId, string adSoyad)
@@ -57,6 +77,7 @@ public sealed class MasaustuOturum : IOturum
         _altEkip = [.. altEkipUyeleri];
         if (KullaniciId is { } id) _altEkip.Add(id);
         _yetkiler = new HashSet<string>(yetkiler, StringComparer.OrdinalIgnoreCase);
+        Surum++;
     }
 
     public void EktenCik()
@@ -68,6 +89,7 @@ public sealed class MasaustuOturum : IOturum
         AltEkipId = null;
         _altEkip = [];
         _yetkiler = new(StringComparer.OrdinalIgnoreCase);
+        Surum++;
     }
 
     public void Kapat()

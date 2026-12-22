@@ -1,5 +1,7 @@
 using Dumen.Domain;
 using Dumen.Application.Dto;
+using Dumen.Application.Oturum;
+using Dumen.Application.Sunucu;
 
 namespace Dumen.Application.Servisler;
 
@@ -9,31 +11,55 @@ public interface IKimlikServisi
     /// Başarılıysa oturumu başlatır ve kullanıcının son çalıştığı ekibe girer (ekibi yoksa oturumun EkipId'si boş kalır).
     /// Hatalı girişlerde hesap kilitlenir.
     /// </summary>
+    [GirisGerekmez]
     Task<GirisSonucu> GirisYapAsync(string kullaniciAdi, string sifre, CancellationToken ct = default);
     /// <summary>Yeni hesap açar ve oturumu başlatır.</summary>
+    [GirisGerekmez]
     Task<GirisSonucu> KaydolAsync(KayitDto dto, CancellationToken ct = default);
+    [EkipGerekmez]
     Task SifreDegistirAsync(string eskiSifre, string yeniSifre, CancellationToken ct = default);
+}
+
+/// <summary>Sunucudaki oturum: masaüstü, yetkilerinin güncel olup olmadığını buradan öğrenir.</summary>
+public interface IOturumServisi
+{
+    /// <summary>Seçili ekipteki güncel rolüm ve yetkilerim. Ekipten çıkarıldıysam EkipId boş gelir.</summary>
+    [EkipGerekmez]
+    Task<OturumBilgisi> GetirAsync(CancellationToken ct = default);
+    /// <summary>Oturum anahtarını geçersiz kılar.</summary>
+    [EkipGerekmez]
+    Task CikisYapAsync(CancellationToken ct = default);
 }
 
 /// <summary>Ekip kurma, koda katılma, onay, üyeler, alt ekipler ve roller.</summary>
 public interface IEkipServisi
 {
     /// <summary>Ekibi kurar, kuranı yönetici rolüyle ekler ve oturumu bu ekibe geçirir. roller boşsa varsayılan roller kullanılır.</summary>
+    [EkipGerekmez]
     Task<int> KurAsync(string ad, IReadOnlyList<RolTaslakDto>? roller = null, CancellationToken ct = default);
     /// <summary>Davet koduyla katılma isteği gönderir; onaylanana kadar ekip açılmaz. Ekibin adını döner.</summary>
+    [EkipGerekmez]
     Task<string> KatilAsync(string davetKodu, CancellationToken ct = default);
+    [EkipGerekmez]
     Task<BekleyenIstekDto?> BekleyenIstegimAsync(CancellationToken ct = default);
     /// <summary>Kullanıcının onay bekleyen bütün katılma istekleri (birden çok ekibe istek gönderilebilir).</summary>
+    [EkipGerekmez]
     Task<IReadOnlyList<BekleyenIstekDto>> BekleyenIsteklerimAsync(CancellationToken ct = default);
     /// <summary>Onaylama yetkim olan bütün ekiplere gelen, yanıt bekleyen istekler (yalnızca seçili ekip değil).</summary>
+    [EkipGerekmez]
     Task<IReadOnlyList<IstekBildirimiDto>> OnayimiBekleyenlerAsync(CancellationToken ct = default);
+    [EkipGerekmez]
     Task IstegiGeriCekAsync(int uyelikId, CancellationToken ct = default);
+    [EkipGerekmez]
     Task<IReadOnlyList<EkipSecenekDto>> EkiplerimAsync(CancellationToken ct = default);
     /// <summary>Oturumu verilen ekibe geçirir (yetkiler ve kapsam yeniden yüklenir).</summary>
+    [EkipGerekmez]
     Task EkibeGecAsync(int ekipId, CancellationToken ct = default);
     /// <summary>Oturumdaki ekibin yetkilerini veritabanından yeniden okur (ör. kendi rolü değişince).</summary>
+    [EkipGerekmez]
     Task OturumuYenileAsync(CancellationToken ct = default);
     /// <summary>Oturumdaki yetkiler veritabanındakiyle aynı mı? Üye çıkarıldıysa ya da rolü değiştiyse false.</summary>
+    [EkipGerekmez]
     Task<bool> OturumGuncelMiAsync(CancellationToken ct = default);
 
     Task<EkipDetayDto> GetirAsync(CancellationToken ct = default);
@@ -109,7 +135,9 @@ public interface IGorevDetayServisi
 public interface IAyarServisi
 {
     /// <summary>Oturumdaki kullanıcının kayıtlı tema anahtarı; hiç seçmediyse null.</summary>
+    [EkipGerekmez]
     Task<string?> TemaGetirAsync(CancellationToken ct = default);
+    [EkipGerekmez]
     Task TemaKaydetAsync(string tema, CancellationToken ct = default);
 }
 
@@ -160,12 +188,31 @@ public interface IEkServisi
     Task SilAsync(int ekId, CancellationToken ct = default);
 }
 
+/// <summary>
+/// Eklerin sunucu tarafı: kayıtlar ve geçici izinli adresler. Dosyanın kendisi sunucudan geçmez, masaüstü bu adreslerle
+/// doğrudan depoya yükler ve depodan indirir. Deponun anahtarı yalnızca sunucuda durur.
+/// </summary>
+public interface IEkKayitServisi
+{
+    Task<IReadOnlyList<EkDto>> ListeleAsync(int gorevId, CancellationToken ct = default);
+    /// <summary>Yetkiyi ve boyutu denetler, tek dosyalık yükleme izni verir.</summary>
+    Task<YuklemeIzniDto> YuklemeIzniAsync(int gorevId, string dosyaAdi, long boyut, CancellationToken ct = default);
+    /// <summary>Yüklenen dosyayı depoda doğrulayıp göreve ekler.</summary>
+    Task<EkDto> YuklemeyiBitirAsync(int gorevId, string dosyaAdi, string yol, CancellationToken ct = default);
+    Task<IndirmeIzniDto> IndirmeIzniAsync(int ekId, CancellationToken ct = default);
+    Task SilAsync(int ekId, CancellationToken ct = default);
+}
+
 /// <summary>Dosyaların durduğu yer (Supabase Storage). Yollar ekip ve görev numarasıyla başlar.</summary>
 public interface IDosyaDeposu
 {
     bool Hazir { get; }
-    Task YukleAsync(string yol, byte[] icerik, string icerikTuru, CancellationToken ct = default);
-    Task<byte[]> IndirAsync(string yol, CancellationToken ct = default);
+    /// <summary>Yalnızca bu yola, bir kez yükleme yapılabilen geçici adres.</summary>
+    Task<string> YuklemeAdresiAsync(string yol, CancellationToken ct = default);
+    /// <summary>Kısa süre geçerli indirme adresi.</summary>
+    Task<string> IndirmeAdresiAsync(string yol, CancellationToken ct = default);
+    /// <summary>Dosyanın boyutu; depoda yoksa null.</summary>
+    Task<long?> BoyutAsync(string yol, CancellationToken ct = default);
     Task SilAsync(string yol, CancellationToken ct = default);
 }
 

@@ -1015,6 +1015,38 @@ namespace Dumen.Infrastructure.Veri.Migrations
                     b.ToTable("Kullanicilar");
                 });
 
+            modelBuilder.Entity("Dumen.Domain.Varliklar.OturumAnahtari", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("BitisTarihi")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<int>("KullaniciId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("OlusturmaTarihi")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<string>("Ozet")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("KullaniciId");
+
+                    b.HasIndex("Ozet")
+                        .IsUnique();
+
+                    b.ToTable("OturumAnahtarlari");
+                });
+
             modelBuilder.Entity("Dumen.Domain.Varliklar.OzelAlan", b =>
                 {
                     b.Property<int>("Id")
@@ -1687,6 +1719,17 @@ namespace Dumen.Infrastructure.Veri.Migrations
                         .IsRequired();
 
                     b.Navigation("Gorev");
+                });
+
+            modelBuilder.Entity("Dumen.Domain.Varliklar.OturumAnahtari", b =>
+                {
+                    b.HasOne("Dumen.Domain.Varliklar.Kullanici", "Kullanici")
+                        .WithMany()
+                        .HasForeignKey("KullaniciId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Kullanici");
                 });
 
             modelBuilder.Entity("Dumen.Domain.Varliklar.OzelAlan", b =>

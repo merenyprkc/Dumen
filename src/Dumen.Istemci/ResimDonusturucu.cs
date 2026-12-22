@@ -1,7 +1,7 @@
 using Dumen.Application.Servisler;
 using SkiaSharp;
 
-namespace Dumen.Infrastructure.Dosyalar;
+namespace Dumen.Istemci;
 
 /// <summary>
 /// Resmi en uzun kenarı <see cref="EnBuyukKenar"/> pikseli geçmeyecek şekilde küçültür ve WebP'ye çevirir.

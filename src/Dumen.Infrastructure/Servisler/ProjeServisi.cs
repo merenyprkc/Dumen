@@ -42,6 +42,7 @@ public sealed class ProjeServisi(IDbContextFactory<DumenDbContext> fabrika, IOtu
             throw new ArgumentException($"'{kod}' kodlu başka bir proje zaten var.");
 
         Proje proje;
+        int? eskiSahip = null;
         if (dto.Id == 0)
         {
             oturum.YetkiGerekli(Yetkiler.ProjeOlustur);
@@ -55,8 +56,18 @@ public sealed class ProjeServisi(IDbContextFactory<DumenDbContext> fabrika, IOtu
         {
             oturum.YetkiGerekli(Yetkiler.ProjeAyarYonet);
             proje = await db.Projeler.SingleAsync(p => p.Id == dto.Id, ct);
+            eskiSahip = proje.SahibiId;
             proje.SahibiId = dto.SahibiId;
         }
+
+        // Eskiden ekipte olup ayrılmış kişiler projede kalabilir; yalnızca yeni eklenenler denetlenir
+        var eskiler = dto.Id == 0 ? [] : await db.ProjeUyeleri.IgnoreQueryFilters().Where(u => u.ProjeId == dto.Id).Select(u => u.KullaniciId).ToListAsync(ct);
+        if (eskiSahip is { } es) eskiler.Add(es);
+        var yeniler = (dto.Uyeler ?? []).Select(u => u.KullaniciId).ToList();
+        if (dto.SahibiId is { } sahip) yeniler.Add(sahip);
+        await Sorgular.HepsiEkiptenOlmaliAsync(db, ekipId, yeniler.Except(eskiler), ct);
+        if (dto.PortfoyId is { } portfoy && !await db.Portfoyler.AnyAsync(x => x.Id == portfoy, ct))
+            throw new ArgumentException("Portföy bulunamadı.");
 
         proje.Kod = dto.Kod.Trim().ToUpperInvariant();
         proje.Ad = dto.Ad.Trim();

@@ -80,3 +80,17 @@ public class Yetki : VarlikTabani
 
     public ICollection<Rol> Roller { get; set; } = [];
 }
+
+/// <summary>
+/// Açık oturum. Anahtarın kendisi değil özeti saklanır. Süresi dolan ve çıkış yapılan kayıtlar gerçekten silinir,
+/// bu yüzden diğer tablolar gibi yumuşak silinmez.
+/// </summary>
+public class OturumAnahtari
+{
+    public int Id { get; set; }
+    public int KullaniciId { get; set; }
+    public Kullanici Kullanici { get; set; } = null!;
+    public string Ozet { get; set; } = "";
+    public DateTime OlusturmaTarihi { get; set; }
+    public DateTime BitisTarihi { get; set; }
+}

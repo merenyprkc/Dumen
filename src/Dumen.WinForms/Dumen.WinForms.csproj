@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk.Razor">
+<Project Sdk="Microsoft.NET.Sdk.Razor">
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
@@ -13,7 +13,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Dumen.Infrastructure\Dumen.Infrastructure.csproj" />
+    <ProjectReference Include="..\Dumen.Istemci\Dumen.Istemci.csproj" />
     <ProjectReference Include="..\Dumen.AI\Dumen.AI.csproj" />
   </ItemGroup>
 
@@ -35,9 +35,10 @@
     <None Update="appsettings.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
-    <!-- Bağlantı adresi (şifreli) burada durur; git'e girmez -->
+    <!-- İsteğe bağlı: geliştirirken yerel sunucu adresi gibi kişisel ayarlar. Yayınlanan uygulamada bulunmaz, git'e girmez. -->
     <None Update="appsettings.Local.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>Never</CopyToPublishDirectory>
     </None>
   </ItemGroup>
 

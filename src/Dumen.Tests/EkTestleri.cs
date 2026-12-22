@@ -5,27 +5,38 @@ using Dumen.Application.Servisler;
 using Dumen.Domain;
 using Dumen.Infrastructure.Dosyalar;
 using Dumen.Infrastructure.Servisler;
+using Dumen.Istemci;
 using SkiaSharp;
 
 namespace Dumen.Tests;
 
 public class EkTestleri
 {
-    /// <summary>Supabase yerine bellekte duran depo.</summary>
-    private sealed class BellekDepo : IDosyaDeposu
+    /// <summary>Supabase yerine bellekte duran depo. Masaüstünün yükleme ve indirme isteklerine de cevap verir.</summary>
+    private sealed class BellekDepo : HttpMessageHandler, IDosyaDeposu
     {
+        private const string Kok = "https://depo.test/";
         public readonly Dictionary<string, (byte[] Icerik, string Tur)> Dosyalar = [];
         public bool Hazir { get; init; } = true;
-        public Task YukleAsync(string yol, byte[] icerik, string icerikTuru, CancellationToken ct = default)
-        {
-            Dosyalar.Add(yol, (icerik, icerikTuru));
-            return Task.CompletedTask;
-        }
-        public Task<byte[]> IndirAsync(string yol, CancellationToken ct = default) => Task.FromResult(Dosyalar[yol].Icerik);
+        public Task<string> YuklemeAdresiAsync(string yol, CancellationToken ct = default) => Task.FromResult(Kok + yol);
+        public Task<string> IndirmeAdresiAsync(string yol, CancellationToken ct = default) => Task.FromResult(Kok + yol);
+        public Task<long?> BoyutAsync(string yol, CancellationToken ct = default) =>
+            Task.FromResult<long?>(Dosyalar.TryGetValue(yol, out var d) ? d.Icerik.Length : null);
         public Task SilAsync(string yol, CancellationToken ct = default) { Dosyalar.Remove(yol); return Task.CompletedTask; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken ct)
+        {
+            var yol = r.RequestUri!.AbsoluteUri[Kok.Length..];
+            if (r.Method == HttpMethod.Get) return new(HttpStatusCode.OK) { Content = new ByteArrayContent(Dosyalar[yol].Icerik) };
+            Dosyalar.Add(yol, (await r.Content!.ReadAsByteArrayAsync(ct), r.Content.Headers.ContentType!.ToString()));
+            return new(HttpStatusCode.OK);
+        }
     }
 
-    private static EkServisi Servis(TestOrtami t, BellekDepo depo) => new(t.Db, t.Oturum, depo, new ResimDonusturucu());
+    private static EkKayitServisi Kayitlar(TestOrtami t, BellekDepo depo) => new(t.Db, t.Oturum, depo);
+
+    private static EkServisi Servis(TestOrtami t, BellekDepo depo) =>
+        new(Kayitlar(t, depo), new ResimDonusturucu(), new HttpClient(depo), () => depo.Hazir);
 
     private static async Task<(TestOrtami T, int Gorev, int Ali, int AliGorevi)> HazirlaAsync()
     {
@@ -79,7 +90,9 @@ public class EkTestleri
         var liste = await s.ListeleAsync(g);
         liste.Select(e => e.DosyaAdi).ShouldBe(["ekran görüntüsü.webp", "rapor.pdf", "bozuk.jpg"]);
         liste.ShouldAllBe(e => e.BenimMi && e.SilebilirMi && e.Yukleyen == "Eren Test");
-        (await s.IndirAsync(liste[1].Id)).ShouldBe(("rapor.pdf", pdf));
+        var (inenAd, inen) = await s.IndirAsync(liste[1].Id);
+        inenAd.ShouldBe("rapor.pdf");
+        inen.ShouldBe(pdf);
     }
 
     [Fact]
@@ -144,14 +157,39 @@ public class EkTestleri
     public async Task Depo_ayarlanmadiysa_ve_dosya_cok_buyukse_yuklenmez()
     {
         var (t, g, _, _) = await HazirlaAsync();
-        var kapali = Servis(t, new BellekDepo { Hazir = false });
+        var kapali = new EkServisi(new EkKayitServisi(t.Db, t.Oturum, new KapaliDepo()), new ResimDonusturucu(), new HttpClient(), () => false);
         kapali.Hazir.ShouldBeFalse();
         (await Should.ThrowAsync<InvalidOperationException>(() => kapali.YukleAsync(g, "a.txt", [1]))).Message.ShouldContain("anahtar");
 
         var s = Servis(t, new BellekDepo());
-        var buyuk = new byte[SupabaseDeposu.EnBuyukBoyut + 1];
+        var buyuk = new byte[DosyaTurleri.EnBuyukBoyut + 1];
         (await Should.ThrowAsync<ArgumentException>(() => s.YukleAsync(g, "video.mp4", buyuk))).Message.ShouldContain("en çok");
         await Should.ThrowAsync<ArgumentException>(() => s.YukleAsync(g, "bos.txt", []));
+    }
+
+    [Fact]
+    public async Task Yuklenen_dosya_yalniz_izin_verilen_goreve_ve_bir_kez_baglanir()
+    {
+        var (t, g, _, ag) = await HazirlaAsync();
+        var depo = new BellekDepo();
+        var s = Kayitlar(t, depo);
+        var izin = await s.YuklemeIzniAsync(g, "a.t?x/plan.TXT", 3);
+        izin.Ad.ShouldBe("plan.TXT");
+
+        await Should.ThrowAsync<InvalidOperationException>(() => s.YuklemeyiBitirAsync(g, izin.Ad, izin.Yol)); // henüz yüklenmedi
+        depo.Dosyalar[izin.Yol] = ([1, 2, 3], "text/plain");
+        await Should.ThrowAsync<ArgumentException>(() => s.YuklemeyiBitirAsync(ag, izin.Ad, izin.Yol));
+        await Should.ThrowAsync<ArgumentException>(() => s.YuklemeyiBitirAsync(g, izin.Ad, $"ekip-{t.Oturum.EkipId}/gorev-{g}/../gorev-{ag}/x.txt"));
+        await Should.ThrowAsync<ArgumentException>(() => s.YuklemeyiBitirAsync(g, izin.Ad, izin.Yol + "\n"));
+
+        (await s.YuklemeyiBitirAsync(g, izin.Ad, izin.Yol)).Boyut.ShouldBe(3);
+        await Should.ThrowAsync<ArgumentException>(() => s.YuklemeyiBitirAsync(g, izin.Ad, izin.Yol));
+
+        // Bildirilenden büyük dosya yüklenirse kabul edilmez ve depodan silinir
+        var buyuk = await s.YuklemeIzniAsync(g, "b.bin", 3);
+        depo.Dosyalar[buyuk.Yol] = (new byte[DosyaTurleri.EnBuyukBoyut + 1], "x");
+        await Should.ThrowAsync<ArgumentException>(() => s.YuklemeyiBitirAsync(g, buyuk.Ad, buyuk.Yol));
+        depo.Dosyalar.ShouldNotContainKey(buyuk.Yol);
     }
 
     [Theory]
@@ -160,7 +198,7 @@ public class EkTestleri
     [InlineData("a/b/c.png", "c.png")]
     [InlineData("soru?mu*.txt", "soru_mu_.txt")]
     [InlineData("...", "dosya")]
-    public void Dosya_adi_temizlenir(string ad, string beklenen) => EkServisi.Temizle(ad).ShouldBe(beklenen);
+    public void Dosya_adi_temizlenir(string ad, string beklenen) => EkKayitServisi.Temizle(ad).ShouldBe(beklenen);
 
     [Theory]
     [InlineData("Host=aws-0-eu-central-1.pooler.supabase.com;Port=6543;Username=postgres.abcdefghijklmnopqrst;Password=x", "https://abcdefghijklmnopqrst.supabase.co")]
@@ -169,44 +207,52 @@ public class EkTestleri
     public void Supabase_adresi_baglantidan_bulunur(string baglanti, string? adres) =>
         DepoAyari.Olustur(null, "k", baglanti).Adres.ShouldBe(adres);
 
-    /// <summary>Supabase'e giden istekleri kaydeder; ilk yüklemede klasör yokmuş gibi cevap verir.</summary>
+    /// <summary>Supabase'e giden istekleri kaydeder ve Supabase'in cevap biçimiyle yanıt verir.</summary>
     private sealed class SahteSupabase : HttpMessageHandler
     {
-        public readonly List<(HttpMethod Yontem, string Adres, string? ApiKey, string? Yetki, string Govde)> Istekler = [];
-        private bool _klasorVar;
+        public readonly List<(string Istek, string? ApiKey, string? Yetki, string Govde)> Istekler = [];
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken ct)
         {
-            var govde = r.Content is null ? "" : await r.Content.ReadAsStringAsync(ct);
-            Istekler.Add((r.Method, r.RequestUri!.AbsoluteUri, r.Headers.TryGetValues("apikey", out var a) ? a.Single() : null,
-                r.Headers.Authorization?.ToString(), govde));
-            if (r.RequestUri!.AbsolutePath.EndsWith("/bucket")) { _klasorVar = true; return new(HttpStatusCode.OK); }
-            if (!_klasorVar) return new(HttpStatusCode.BadRequest) { Content = new StringContent("""{"statusCode":"404","error":"Bucket not found"}""") };
-            return new(HttpStatusCode.OK) { Content = new ByteArrayContent([7]) };
+            Istekler.Add(($"{r.Method} {r.RequestUri!.AbsoluteUri}", r.Headers.TryGetValues("apikey", out var a) ? a.Single() : null,
+                r.Headers.Authorization?.ToString(), r.Content is null ? "" : await r.Content.ReadAsStringAsync(ct)));
+            var yol = r.RequestUri!.AbsolutePath;
+            var (kod, cevap) = yol.EndsWith("/bucket") ? (400, """{"statusCode":"409","error":"Duplicate","message":"The resource already exists"}""")
+                : yol.Contains("/object/upload/sign/") ? (200, """{"url":"/object/upload/sign/ekler/a?token=t1"}""")
+                : yol.Contains("/object/sign/") ? (200, """{"signedURL":"/object/sign/ekler/a?token=t2"}""")
+                : yol.EndsWith("/yok") ? (400, """{"statusCode":"404","error":"not_found","message":"Object not found"}""")
+                : (200, """{"size":7}""");
+            return new((HttpStatusCode)kod) { Content = new StringContent(cevap) };
         }
     }
 
     [Theory]
     [InlineData("sb_secret_deneme", null)]
     [InlineData("eyJhbGciOi.deneme", "Bearer eyJhbGciOi.deneme")]
-    public async Task Supabase_klasoru_yoksa_acilir_ve_anahtar_dogru_gonderilir(string anahtar, string? yetki)
+    public async Task Supabase_sureli_adres_verir_ve_anahtar_yalniz_supabase_istegindedir(string anahtar, string? yetki)
     {
         var sahte = new SahteSupabase();
         var depo = new SupabaseDeposu(new DepoAyari("https://abc.supabase.co", anahtar), new HttpClient(sahte));
 
-        await depo.YukleAsync("ekip-1/gorev-2/a b.webp", [1, 2], "image/webp");
-        (await depo.IndirAsync("ekip-1/gorev-2/a b.webp")).ShouldBe([7]);
-        await depo.SilAsync("ekip-1/gorev-2/a b.webp");
+        (await depo.YuklemeAdresiAsync("ekip-1/gorev-2/a.webp")).ShouldBe("https://abc.supabase.co/storage/v1/object/upload/sign/ekler/a?token=t1");
+        await depo.YuklemeAdresiAsync("ekip-1/gorev-2/b.webp"); // klasör ikinci kez açılmaz
+        (await depo.IndirmeAdresiAsync("ekip-1/gorev-2/a.webp")).ShouldBe("https://abc.supabase.co/storage/v1/object/sign/ekler/a?token=t2");
+        (await depo.BoyutAsync("ekip-1/gorev-2/a.webp")).ShouldBe(7);
+        (await depo.BoyutAsync("yok")).ShouldBeNull();
+        await depo.SilAsync("ekip-1/gorev-2/a.webp");
 
-        sahte.Istekler.Select(i => $"{i.Yontem} {i.Adres}").ShouldBe([
-            "POST https://abc.supabase.co/storage/v1/object/ekler/ekip-1/gorev-2/a%20b.webp",
-            "POST https://abc.supabase.co/storage/v1/bucket",
-            "POST https://abc.supabase.co/storage/v1/object/ekler/ekip-1/gorev-2/a%20b.webp",
-            "GET https://abc.supabase.co/storage/v1/object/authenticated/ekler/ekip-1/gorev-2/a%20b.webp",
-            "DELETE https://abc.supabase.co/storage/v1/object/ekler",
+        const string kok = "https://abc.supabase.co/storage/v1/";
+        sahte.Istekler.Select(i => i.Istek).ShouldBe([
+            $"POST {kok}bucket",
+            $"POST {kok}object/upload/sign/ekler/ekip-1/gorev-2/a.webp",
+            $"POST {kok}object/upload/sign/ekler/ekip-1/gorev-2/b.webp",
+            $"POST {kok}object/sign/ekler/ekip-1/gorev-2/a.webp",
+            $"GET {kok}object/info/ekler/ekip-1/gorev-2/a.webp",
+            $"GET {kok}object/info/ekler/yok",
+            $"DELETE {kok}object/ekler",
         ]);
         sahte.Istekler.ShouldAllBe(i => i.ApiKey == anahtar && i.Yetki == yetki);
-        sahte.Istekler[1].Govde.ShouldContain("\"public\":false");
-        sahte.Istekler[4].Govde.ShouldContain("ekip-1/gorev-2/a b.webp");
+        sahte.Istekler[0].Govde.ShouldContain("\"public\":false");
+        sahte.Istekler[6].Govde.ShouldContain("ekip-1/gorev-2/a.webp");
     }
 }

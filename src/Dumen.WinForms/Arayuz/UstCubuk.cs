@@ -69,7 +69,6 @@ internal sealed class UstCubuk : Control
         set { _zil.Rozet = value is > 0 ? value : null; _zil.Invalidate(); }
     }
 
-    public Point AvatarAltSol => new(_avatar.Right, _avatar.Bottom + 4);
     public Control AvatarKontrolu => _avatar;
     public Control ZilKontrolu => _zil;
 

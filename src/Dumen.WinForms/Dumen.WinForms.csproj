@@ -35,11 +35,6 @@
     <None Update="appsettings.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
-    <!-- İsteğe bağlı: geliştirirken yerel sunucu adresi gibi kişisel ayarlar. Yayınlanan uygulamada bulunmaz, git'e girmez. -->
-    <None Update="appsettings.Local.json">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      <CopyToPublishDirectory>Never</CopyToPublishDirectory>
-    </None>
   </ItemGroup>
 
 </Project>

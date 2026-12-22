@@ -97,8 +97,7 @@ internal static class Program
     {
         var builder = Host.CreateApplicationBuilder();
         builder.Configuration.SetBasePath(AppContext.BaseDirectory)
-            .AddJsonFile("appsettings.json", optional: true)
-            .AddJsonFile("appsettings.Local.json", optional: true);
+            .AddJsonFile("appsettings.json", optional: true);
         builder.Services.AddSerilog();
 
         // Adres verilmezse yayındaki sunucu kullanılır; kurulumda ayar dosyası gerekmez

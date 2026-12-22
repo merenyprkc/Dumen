@@ -4,6 +4,7 @@
     <Project Path="src/Dumen.Application/Dumen.Application.csproj" />
     <Project Path="src/Dumen.Infrastructure/Dumen.Infrastructure.csproj" />
     <Project Path="src/Dumen.AI/Dumen.AI.csproj" />
+    <Project Path="src/Dumen.Api/Dumen.Api.csproj" />
     <Project Path="src/Dumen.WinForms/Dumen.WinForms.csproj" />
   </Folder>
   <Folder Name="/test/">

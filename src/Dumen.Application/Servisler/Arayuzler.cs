@@ -142,3 +142,36 @@ public interface IVeritabaniHazirlayici
     /// <summary>Migration'ları uygular ve ilk verileri (yetki listesi, asistan ayarları) ekler.</summary>
     Task HazirlaAsync(CancellationToken ct = default);
 }
+
+/// <summary>Görevlere eklenen dosyalar. Resimler yüklenmeden önce küçültülüp WebP'ye çevrilir.</summary>
+public interface IEkServisi
+{
+    /// <summary>Dosya deposu ayarlanmış mı? Değilse ekler bölümü nasıl açılacağını anlatır.</summary>
+    bool Hazir { get; }
+
+    Task<IReadOnlyList<EkDto>> ListeleAsync(int gorevId, CancellationToken ct = default);
+
+    /// <summary>Dosyayı yükler; resimse WebP'ye çevrilir. Kaydedilen dosyanın adını döner.</summary>
+    Task<EkDto> YukleAsync(int gorevId, string dosyaAdi, byte[] icerik, CancellationToken ct = default);
+
+    Task<(string DosyaAdi, byte[] Icerik)> IndirAsync(int ekId, CancellationToken ct = default);
+
+    /// <summary>Kendi yüklediğini ya da görevi düzenleme yetkisi varsa her eki siler.</summary>
+    Task SilAsync(int ekId, CancellationToken ct = default);
+}
+
+/// <summary>Dosyaların durduğu yer (Supabase Storage). Yollar ekip ve görev numarasıyla başlar.</summary>
+public interface IDosyaDeposu
+{
+    bool Hazir { get; }
+    Task YukleAsync(string yol, byte[] icerik, string icerikTuru, CancellationToken ct = default);
+    Task<byte[]> IndirAsync(string yol, CancellationToken ct = default);
+    Task SilAsync(string yol, CancellationToken ct = default);
+}
+
+/// <summary>Resmi küçültüp WebP'ye çevirir.</summary>
+public interface IResimDonusturucu
+{
+    /// <summary>Çevrilemezse (bozuk dosya, desteklenmeyen tür) null döner; dosya olduğu gibi yüklenir.</summary>
+    byte[]? WebpYap(byte[] resim);
+}

@@ -1,4 +1,4 @@
-<Project>
+﻿<Project>
   <!-- Merkezi paket sürümleri. .NET 10 (LTS) hattında kalınır; DevExpress 26.1 .NET 10'u destekler. -->
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
@@ -22,6 +22,8 @@
     <PackageVersion Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="$(NetSurum)" />
     <PackageVersion Include="Serilog.Extensions.Hosting" Version="10.0.0" />
     <PackageVersion Include="Serilog.Sinks.File" Version="7.0.0" />
+    <PackageVersion Include="SkiaSharp" Version="4.159.0" />
+    <PackageVersion Include="SkiaSharp.NativeAssets.Win32" Version="4.159.0" />
 
     <!-- AI -->
     <PackageVersion Include="Microsoft.Extensions.AI" Version="10.11.1" />

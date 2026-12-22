@@ -19,6 +19,9 @@
     <PackageReference Include="Microsoft.Extensions.Identity.Core" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+    <!-- Resimleri WebP'ye çevirmek için (ücretsiz, MIT lisanslı) -->
+    <PackageReference Include="SkiaSharp" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Win32" />
   </ItemGroup>
 
   <!-- Supabase'in kök sertifikası (gizli değil): sunucunun kimliğini doğrulamak için -->

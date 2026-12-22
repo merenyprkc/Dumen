@@ -6,6 +6,7 @@ using Dumen.AI;
 using Dumen.Application.Oturum;
 using Dumen.Application.Servisler;
 using Dumen.Infrastructure;
+using Dumen.Infrastructure.Dosyalar;
 using Dumen.WinForms.Formlar;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -110,6 +111,8 @@ internal static class Program
         if (string.IsNullOrWhiteSpace(baglanti))
             throw new BaglantiYokException();
         builder.Services.AddDumenAltyapi(baglanti);
+        builder.Services.AddDumenDosyaDeposu(DepoAyari.Olustur(
+            builder.Configuration["Supabase:Adres"], builder.Configuration["Supabase:Anahtar"], baglanti));
         builder.Services.Configure<AiAyarlari>(builder.Configuration.GetSection(AiAyarlari.Bolum));
         builder.Services.AddSingleton<IAsistanAyarDeposu, Arayuz.AsistanAyarDeposu>();
         builder.Services.AddSingleton<IAsistanOnayi, Arayuz.AsistanOnayi>();

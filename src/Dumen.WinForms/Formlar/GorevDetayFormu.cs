@@ -1,4 +1,7 @@
+using System.Diagnostics;
 using System.Globalization;
+using System.IO;
+using System.Net.Http;
 using DevExpress.XtraEditors;
 using DevExpress.XtraEditors.Controls;
 using Dumen.Application.Dto;
@@ -12,7 +15,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Dumen.WinForms.Formlar;
 
 /// <summary>
-/// Görev detayı: solda başlık, durum, açıklama, alt görevler ve yorumlar; sağda ayrıntılar
+/// Görev detayı: solda başlık, durum, açıklama, alt görevler, ekler ve yorumlar; sağda ayrıntılar
 /// (atanan, öncelik, tarihler, etiketler). Kaydet düğmesi yoktur: her değişiklik hemen kaydedilir,
 /// başlık ve açıklama alandan çıkınca ya da pencere kapanırken kaydedilir.
 /// </summary>
@@ -24,6 +27,7 @@ public sealed class GorevDetayFormu : XtraForm
     private readonly IGorevDetayServisi _detay;
     private readonly IProjeServisi _projeler;
     private readonly IOturum _oturum;
+    private readonly IEkServisi _ekServisi;
     private readonly int _gorevId;
     private GorevDetayDto? _d;
     private IReadOnlyList<DurumDto> _durumlar = [];
@@ -42,6 +46,9 @@ public sealed class GorevDetayFormu : XtraForm
     private readonly IlerlemeCubugu _altIlerleme = new();
     private readonly Panel _altListe = new() { BackColor = Marka.KremAcik };
     private readonly TextEdit _txtYeniAlt = new();
+    private readonly LabelControl _lblEkler = Baslik("Ekler");
+    private LabelControl _btnDosyaEkle = null!;
+    private readonly EkListesi _ekListe = new();
     private readonly LabelControl _lblYorumlar = Baslik("Yorumlar");
     private readonly Panel _yorumListe = new() { BackColor = Marka.KremAcik };
     private readonly MemoEdit _txtYorum = new();
@@ -61,8 +68,10 @@ public sealed class GorevDetayFormu : XtraForm
     public bool Silindi { get; private set; }
     public string GorevBasligi => _d?.Ozet.Baslik ?? "";
 
-    public GorevDetayFormu(IGorevServisi gorevler, IGorevDetayServisi detay, IProjeServisi projeler, IOturum oturum, int gorevId)
+    public GorevDetayFormu(IGorevServisi gorevler, IGorevDetayServisi detay, IProjeServisi projeler, IOturum oturum,
+        IEkServisi ekServisi, int gorevId)
     {
+        _ekServisi = ekServisi;
 
         IconOptions.Icon = Marka.Simgesi;
         _gorevler = gorevler;
@@ -161,8 +170,11 @@ public sealed class GorevDetayFormu : XtraForm
         _btnGonder.Click += async (_, _) => await YorumGonderAsync();
         _txtYorum.Enabled = _btnGonder.Enabled = _oturum.YetkisiVarMi(Yetkiler.YorumEkle);
 
+        EkleriKur();
+
         _sol.Controls.AddRange([_lblProje, _txtBaslik, _cmbDurum, _btnTamamla, _lblAciklama, _txtAciklama,
-            _lblAlt, _altIlerleme, _altListe, _txtYeniAlt, _lblYorumlar, _yorumListe, _txtYorum, _btnGonder]);
+            _lblAlt, _altIlerleme, _altListe, _txtYeniAlt, _lblEkler, _btnDosyaEkle, _ekListe,
+            _lblYorumlar, _yorumListe, _txtYorum, _btnGonder]);
         _sol.Resize += (_, _) => Diz();
 
         SagiKur(duzenler);
@@ -259,12 +271,18 @@ public sealed class GorevDetayFormu : XtraForm
         _altListe.SetBounds(x, y, w, AltListeyiDiz(w)); y += _altListe.Height + 4;
         _txtYeniAlt.SetBounds(x, y, w, 32); y += 52;
 
+        _lblEkler.Location = new Point(x, y);
+        _btnDosyaEkle.Location = new Point(x + w - _btnDosyaEkle.Width, y + 3); y += 30;
+        _ekListe.SetBounds(x, y, w, _ekListe.GerekenYukseklik); y += _ekListe.Height + 20;
+
         _lblYorumlar.Location = new Point(x, y); y += 30;
         _yorumListe.SetBounds(x, y, w, YorumlariDiz(w)); y += _yorumListe.Height + 6;
         _txtYorum.SetBounds(x, y, w, 64); y += 72;
         _btnGonder.Location = new Point(x + w - _btnGonder.Width, y); y += 48;
 
         _sol.AutoScrollMinSize = new Size(0, y - _sol.AutoScrollPosition.Y);
+        // Pencere daralınca eski konumlardan kalan yatay kaydırma çubuğu kapanır (bölümler hep genişliğe sığar)
+        if (_sol.HorizontalScroll.Visible) { _sol.AutoScroll = false; _sol.AutoScroll = true; }
         _sol.Invalidate();
     }
 
@@ -299,6 +317,7 @@ public sealed class GorevDetayFormu : XtraForm
         base.OnLoad(e);
         await YukleAsync();
         _txtBaslik.Select(_txtBaslik.Text.Length, 0);
+        await EkleriYukleAsync();
     }
 
     private async Task YukleAsync()
@@ -502,6 +521,165 @@ public sealed class GorevDetayFormu : XtraForm
         {
             Program.HataGoster(ex);
         }
+    }
+
+    // ---------- Ekler ----------
+
+    /// <summary>Okunan en büyük dosya; resimler küçültüldüğü için yüklenen hali çok daha küçük olur.</summary>
+    private const long EnBuyukOkunan = 60L * 1024 * 1024;
+
+    private void EkleriKur()
+    {
+        var ekleyebilir = _oturum.YetkisiVarMi(Yetkiler.YorumEkle) && _ekServisi.Hazir;
+        _btnDosyaEkle = Dugme.Baglanti("＋ Dosya ekle", Marka.Yesil, DosyaSec, altiCizili: false);
+        _btnDosyaEkle.Visible = ekleyebilir;
+        _ekListe.KapaliMetni = !_ekServisi.Hazir
+            ? "Dosya ekleme henüz açık değil. Dosyaların saklanacağı yer ayarlanınca burada görünecek."
+            : null;
+        _ekListe.Ac += async ek => await EkiAcAsync(ek);
+        _ekListe.Kaydet += async ek => await EkiKaydetAsync(ek);
+        _ekListe.Sil += async ek => await EkiSilAsync(ek);
+        if (!ekleyebilir) return;
+
+        // Pencerenin herhangi bir yerine bırakılan dosyalar göreve eklenir
+        foreach (var c in new Control[] { this, _sol, _sag, _ekListe, _altListe, _yorumListe })
+        {
+            c.AllowDrop = true;
+            c.DragEnter += (_, e) => SurukleniyorMu(e);
+            c.DragOver += (_, e) => SurukleniyorMu(e);
+            c.DragLeave += (_, _) => BirakmaBitti();
+            c.DragDrop += async (_, e) =>
+            {
+                BirakmaBitti();
+                if (e.Data?.GetData(DataFormats.FileDrop) is string[] dosyalar) await DosyalariYukleAsync(dosyalar);
+            };
+        }
+    }
+
+    private void SurukleniyorMu(DragEventArgs e)
+    {
+        var dosya = e.Data?.GetDataPresent(DataFormats.FileDrop) == true;
+        e.Effect = dosya ? DragDropEffects.Copy : DragDropEffects.None;
+        if (!dosya || _ekListe.Birakma) return;
+        _ekListe.Birakma = true;
+        _sol.ScrollControlIntoView(_ekListe);
+        Diz();
+    }
+
+    /// <summary>İmleç bir denetimden diğerine geçerken de DragLeave gelir; bırakma alanı kısa bir gecikmeyle kapanır.</summary>
+    private async void BirakmaBitti()
+    {
+        await Task.Delay(150);
+        var imlec = PointToClient(Cursor.Position);
+        if (ClientRectangle.Contains(imlec) && (MouseButtons & MouseButtons.Left) != 0) return;
+        _ekListe.Birakma = false;
+    }
+
+    private async void DosyaSec()
+    {
+        using var d = new OpenFileDialog { Title = "Göreve dosya ekle", Multiselect = true, Filter = "Tüm dosyalar|*.*" };
+        if (d.ShowDialog(this) == DialogResult.OK) await DosyalariYukleAsync(d.FileNames);
+    }
+
+    private async Task DosyalariYukleAsync(IEnumerable<string> yollar)
+    {
+        var hatalar = new List<string>();
+        foreach (var yol in yollar)
+        {
+            var ad = Path.GetFileName(yol);
+            if (Directory.Exists(yol)) { hatalar.Add($"{ad}: klasör eklenemez, içindeki dosyaları seç."); continue; }
+            var bilgi = new FileInfo(yol);
+            if (!bilgi.Exists) continue;
+            if (bilgi.Length > EnBuyukOkunan) { hatalar.Add($"{ad}: dosya çok büyük ({DosyaTurleri.Boyut(bilgi.Length)})."); continue; }
+
+            _ekListe.YuklemeBasladi(ad);
+            Diz();
+            try
+            {
+                var icerik = await File.ReadAllBytesAsync(yol);
+                await Task.Run(() => _ekServisi.YukleAsync(_gorevId, ad, icerik));
+                Degisti = true;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException or HttpRequestException)
+            {
+                hatalar.Add($"{ad}: {ex.Message}");
+            }
+            catch (Exception ex)
+            {
+                Program.HataGoster(ex);
+            }
+            finally
+            {
+                _ekListe.YuklemeBitti(ad);
+            }
+            await EkleriYukleAsync();
+        }
+        if (hatalar.Count > 0 && !IsDisposed)
+            XtraMessageBox.Show(this, string.Join("\n", hatalar), "Bazı dosyalar eklenemedi", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+    }
+
+    private async Task EkleriYukleAsync()
+    {
+        if (!_ekServisi.Hazir || IsDisposed) { Diz(); return; }
+        try
+        {
+            var ekler = await _ekServisi.ListeleAsync(_gorevId);
+            _ekListe.Goster(ekler);
+            _lblEkler.Text = ekler.Count == 0 ? "Ekler" : $"Ekler   {ekler.Count}";
+        }
+        catch (InvalidOperationException) { _ekListe.Goster([]); } // görev silinmiş ya da görünmüyor
+        catch (Exception ex) { Program.HataGoster(ex); }
+        if (!IsDisposed) Diz();
+    }
+
+    /// <summary>Dosyayı geçici klasöre indirip Windows'un o türe ayarlı programıyla açar.</summary>
+    private async Task EkiAcAsync(EkDto ek)
+    {
+        await IslemleAsync(async () =>
+        {
+            var (ad, icerik) = await Task.Run(() => _ekServisi.IndirAsync(ek.Id));
+            var klasor = Path.Combine(Path.GetTempPath(), "Dumen", "ekler", ek.Id.ToString(CultureInfo.InvariantCulture));
+            Directory.CreateDirectory(klasor);
+            var yol = Path.Combine(klasor, ad);
+            await File.WriteAllBytesAsync(yol, icerik);
+            Process.Start(new ProcessStartInfo(yol) { UseShellExecute = true });
+        });
+    }
+
+    private async Task EkiKaydetAsync(EkDto ek)
+    {
+        using var d = new SaveFileDialog { Title = "Dosyayı kaydet", FileName = ek.DosyaAdi, Filter = "Tüm dosyalar|*.*" };
+        if (d.ShowDialog(this) != DialogResult.OK) return;
+        await IslemleAsync(async () =>
+        {
+            var (_, icerik) = await Task.Run(() => _ekServisi.IndirAsync(ek.Id));
+            await File.WriteAllBytesAsync(d.FileName, icerik);
+            Bildirim.Goster(this, $"\"{ek.DosyaAdi}\" kaydedildi.");
+        });
+    }
+
+    private async Task EkiSilAsync(EkDto ek)
+    {
+        if (XtraMessageBox.Show(this, $"\"{ek.DosyaAdi}\" silinsin mi? Bu geri alınamaz.", "Dosyayı sil",
+                MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+        await IslemleAsync(async () =>
+        {
+            await Task.Run(() => _ekServisi.SilAsync(ek.Id));
+            Degisti = true;
+            await EkleriYukleAsync();
+        });
+    }
+
+    private async Task IslemleAsync(Func<Task> islem)
+    {
+        UseWaitCursor = true;
+        try { await islem(); }
+        catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or IOException)
+        {
+            XtraMessageBox.Show(this, ex.Message, "Dosya", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+        catch (Exception ex) { Program.HataGoster(ex); }
+        finally { UseWaitCursor = false; }
     }
 
     protected override async void OnFormClosing(FormClosingEventArgs e)

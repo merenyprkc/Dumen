@@ -3,7 +3,6 @@ using System.Threading.RateLimiting;
 using Dumen.Api;
 using Dumen.Infrastructure;
 using Dumen.Infrastructure.Dosyalar;
-using Microsoft.AspNetCore.HttpOverrides;
 using Npgsql;
 
 // Mesajlardaki sayı ve tarihler ile ad karşılaştırmaları Türkçe kurallara göre
@@ -30,18 +29,12 @@ builder.Services.AddDumenDosyaDeposu(DepoAyari.Olustur(
     builder.Configuration["Supabase:Adres"], builder.Configuration["Supabase:Anahtar"], baglanti));
 builder.Services.AddSingleton<VeritabaniHazirligi>();
 builder.Services.AddResponseCompression(o => o.EnableForHttps = true);
-builder.Services.Configure<ForwardedHeadersOptions>(o =>
-{
-    o.ForwardedHeaders = ForwardedHeaders.XForwardedFor;
-    o.KnownIPNetworks.Clear();
-    o.KnownProxies.Clear();
-});
 // Şifre denemelerini yavaşlatır; hesap kilidi ayrıca KimlikServisi'nde
 builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     o.AddPolicy(ServisUcNoktasi.GirisSiniri, c => RateLimitPartition.GetFixedWindowLimiter(
-        ServisUcNoktasi.GirisMi(c) ? c.Connection.RemoteIpAddress?.ToString() ?? "?" : "",
+        ServisUcNoktasi.GirisMi(c) ? IstemciAdresi.Bul(c) : "",
         anahtar => new FixedWindowRateLimiterOptions
         {
             PermitLimit = anahtar.Length > 0 ? 60 : int.MaxValue,
@@ -50,7 +43,6 @@ builder.Services.AddRateLimiter(o =>
 });
 
 var app = builder.Build();
-app.UseForwardedHeaders();
 app.UseResponseCompression();
 app.UseRateLimiter();
 

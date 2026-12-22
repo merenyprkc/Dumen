@@ -635,15 +635,33 @@ public sealed class GorevDetayFormu : XtraForm
     /// <summary>Dosyayı geçici klasöre indirip Windows'un o türe ayarlı programıyla açar.</summary>
     private async Task EkiAcAsync(EkDto ek)
     {
+        // Bu türler eklenemez; eski sürümle eklenmiş olanlar da buradan çalıştırılmaz
+        if (DosyaTurleri.CalistirilabilirMi(ek.DosyaAdi))
+        {
+            XtraMessageBox.Show(this, "Program ya da betik dosyaları güvenlik için Dümen'den açılmaz. Kime ait olduğundan eminsen sağ tıklayıp kaydedebilirsin.",
+                "Dosya", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
         await IslemleAsync(async () =>
         {
             var (ad, icerik) = await Task.Run(() => _ekServisi.IndirAsync(ek.Id));
+            if (DosyaTurleri.CalistirilabilirMi(ad)) return;
             var klasor = Path.Combine(Path.GetTempPath(), "Dumen", "ekler", ek.Id.ToString(CultureInfo.InvariantCulture));
             Directory.CreateDirectory(klasor);
             var yol = Path.Combine(klasor, ad);
             await File.WriteAllBytesAsync(yol, icerik);
+            InternettenIsaretle(yol);
             Process.Start(new ProcessStartInfo(yol) { UseShellExecute = true });
         });
+    }
+
+    /// <summary>
+    /// Dosyayı tarayıcıdan inmiş gibi işaretler: Windows ve Office açarken güvenlik uyarısı gösterir, makrolar kapalı açılır.
+    /// </summary>
+    private static void InternettenIsaretle(string yol)
+    {
+        try { File.WriteAllText(yol + ":Zone.Identifier", "[ZoneTransfer]\r\nZoneId=3\r\n"); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException) { } // ör. NTFS olmayan disk
     }
 
     private async Task EkiKaydetAsync(EkDto ek)
@@ -654,6 +672,7 @@ public sealed class GorevDetayFormu : XtraForm
         {
             var (_, icerik) = await Task.Run(() => _ekServisi.IndirAsync(ek.Id));
             await File.WriteAllBytesAsync(d.FileName, icerik);
+            InternettenIsaretle(d.FileName);
             Bildirim.Goster(this, $"\"{ek.DosyaAdi}\" kaydedildi.");
         });
     }

@@ -21,6 +21,7 @@ public sealed class EkServisi(IEkKayitServisi kayitlar, IResimDonusturucu resim,
 
     public async Task<EkDto> YukleAsync(int gorevId, string dosyaAdi, byte[] icerik, CancellationToken ct = default)
     {
+        if (DosyaTurleri.TurHatasi(dosyaAdi) is { } tur) throw new ArgumentException(tur);
         if (DosyaTurleri.Cevrilebilen.Contains(Path.GetExtension(dosyaAdi).ToLowerInvariant()) && resim.WebpYap(icerik) is { } webp)
         {
             icerik = webp;

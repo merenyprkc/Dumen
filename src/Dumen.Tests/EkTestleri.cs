@@ -96,6 +96,27 @@ public class EkTestleri
     }
 
     [Fact]
+    public async Task Program_ve_betik_dosyalari_eklenemez()
+    {
+        var (t, g, _, _) = await HazirlaAsync();
+        var depo = new BellekDepo();
+        var kayitlar = Kayitlar(t, depo);
+        foreach (var ad in new[] { "odev.pdf.exe", "rapor.BAT", "kisayol.lnk", "betik.js", "sayfa.hta", "a.exe.", "a.exe . ", "makro.docm" })
+        {
+            await Should.ThrowAsync<ArgumentException>(() => Servis(t, depo).YukleAsync(g, ad, [1, 2, 3]), ad);
+            await Should.ThrowAsync<ArgumentException>(() => kayitlar.YuklemeIzniAsync(g, ad, 3), ad);
+        }
+        // İzin zararsız adla alınıp bitirirken ad değiştirilemez
+        var izin = await kayitlar.YuklemeIzniAsync(g, "not.txt", 3);
+        depo.Dosyalar[izin.Yol] = ([1, 2, 3], "text/plain");
+        await Should.ThrowAsync<ArgumentException>(() => kayitlar.YuklemeyiBitirAsync(g, "not.exe", izin.Yol));
+        depo.Dosyalar.ShouldContainKey(izin.Yol);
+        (await kayitlar.YuklemeyiBitirAsync(g, "not.txt", izin.Yol)).DosyaAdi.ShouldBe("not.txt");
+        (await Servis(t, depo).YukleAsync(g, "arsiv.zip", [1, 2, 3])).DosyaAdi.ShouldBe("arsiv.zip");
+        depo.Dosyalar.Count.ShouldBe(2);
+    }
+
+    [Fact]
     public async Task Yan_cekilmis_telefon_fotografi_dik_cevrilir()
     {
         // EXIF yönü 6 (90° sağa) olan 300x200 JPEG: dik çevrilince 200x300 olmalı ve yeşil köşe sağ üste geçmeli

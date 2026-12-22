@@ -29,6 +29,29 @@ public static class DosyaTurleri
 
     public static bool ResimMi(string ad) => Resimler.Contains(Path.GetExtension(ad).ToLowerInvariant());
 
+    /// <summary>
+    /// Çift tıklanınca Windows'un program gibi çalıştırdığı türler. Bir üye bunları eklerse, eke tıklayan kişinin
+    /// bilgisayarında uyarısız çalışabilirdi; bu yüzden eklenemez ve açılmaz.
+    /// </summary>
+    private static readonly HashSet<string> Calistirilabilen = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".exe", ".com", ".scr", ".pif", ".cpl", ".msi", ".msp", ".mst", ".msix", ".msixbundle", ".appx", ".appxbundle",
+        ".appinstaller", ".application", ".appref-ms", ".bat", ".cmd", ".ps1", ".psm1", ".psd1", ".ps1xml", ".psc1",
+        ".vb", ".vbs", ".vbe", ".js", ".jse", ".wsf", ".wsh", ".wsc", ".hta", ".jar", ".lnk", ".url", ".scf", ".reg",
+        ".inf", ".msc", ".gadget", ".dll", ".sys", ".ocx", ".chm", ".hlp", ".iso", ".img", ".vhd", ".vhdx",
+        ".library-ms", ".settingcontent-ms", ".search-ms", ".diagcab", ".xll", ".xlam", ".ppam", ".docm", ".dotm",
+        ".xlsm", ".xltm", ".pptm", ".potm", ".sldm",
+    };
+
+    /// <summary>Windows sondaki nokta ve boşlukları atar ("a.exe." → "a.exe"); uzantıya ondan sonra bakılır.</summary>
+    public static bool CalistirilabilirMi(string ad) =>
+        Calistirilabilen.Contains(Path.GetExtension(ad.TrimEnd('.', ' ')));
+
+    /// <summary>Dosya eklenebilirse null, eklenemezse kullanıcıya gösterilecek açıklama.</summary>
+    public static string? TurHatasi(string ad) => CalistirilabilirMi(ad)
+        ? $"Program ya da betik dosyaları ({Path.GetExtension(ad.TrimEnd('.', ' ')).ToLowerInvariant()}) güvenlik için eklenemez. Gerekirse .zip içinde ekle."
+        : null;
+
     public static string IcerikTuru(string ad) => Path.GetExtension(ad).ToLowerInvariant() switch
     {
         ".webp" => "image/webp",

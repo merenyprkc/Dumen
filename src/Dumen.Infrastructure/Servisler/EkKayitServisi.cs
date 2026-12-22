@@ -44,6 +44,7 @@ public sealed partial class EkKayitServisi(
         await using var db = await fabrika.CreateDbContextAsync(ct);
         var gorev = await GorevAsync(db, gorevId, ct);
         var ad = Temizle(dosyaAdi);
+        if (DosyaTurleri.TurHatasi(ad) is { } tur) throw new ArgumentException(tur);
         // Depodaki ad rastgeledir; uzantıda yalnızca harf ve rakam kalır
         var uzanti = new string(Path.GetExtension(ad).ToLowerInvariant().Where(char.IsAsciiLetterOrDigit).ToArray());
         var yol = $"{Klasor(gorev, gorevId)}{Guid.NewGuid():N}{(uzanti.Length > 0 ? "." + uzanti : "")}";
@@ -53,6 +54,8 @@ public sealed partial class EkKayitServisi(
     public async Task<EkDto> YuklemeyiBitirAsync(int gorevId, string dosyaAdi, string yol, CancellationToken ct = default)
     {
         oturum.YetkiGerekli(Yetkiler.YorumEkle);
+        // İzin alınırken denetlenen ad burada yeniden gönderildiği için yeniden denetlenir
+        if (DosyaTurleri.TurHatasi(Temizle(dosyaAdi)) is { } tur) throw new ArgumentException(tur);
         await using var db = await fabrika.CreateDbContextAsync(ct);
         var gorev = await GorevAsync(db, gorevId, ct);
         // Yol masaüstünden geri geldiği için denetlenir: başka görevin ya da ekibin dosyası bu göreve bağlanamaz

@@ -249,6 +249,25 @@ public sealed class SunucuTestleri : IDisposable
     }
 
     [Fact]
+    public async Task Giris_siniri_sahte_adres_basligiyla_asilamaz()
+    {
+        var http = _sunucu.CreateClient();
+        HttpStatusCode son = default;
+        for (var i = 0; i < 61; i++)
+        {
+            using var r = new HttpRequestMessage(HttpMethod.Post, "/api/KimlikServisi/GirisYapAsync") { Content = new StringContent("{}") };
+            r.Headers.Add("X-Forwarded-For", $"10.0.0.{i + 1}");
+            son = (await http.SendAsync(r)).StatusCode;
+        }
+        son.ShouldBe(HttpStatusCode.TooManyRequests);
+
+        // Cloudflare'in yazdığı gerçek adres ayrı sayılır
+        using var baska = new HttpRequestMessage(HttpMethod.Post, "/api/KimlikServisi/GirisYapAsync") { Content = new StringContent("{}") };
+        baska.Headers.Add("CF-Connecting-IP", "203.0.113.7");
+        (await http.SendAsync(baska)).StatusCode.ShouldNotBe(HttpStatusCode.TooManyRequests);
+    }
+
+    [Fact]
     public void Sunucu_adresi_sifresiz_olamaz()
     {
         Should.Throw<InvalidOperationException>(() => new ServiceCollection().AddDumenIstemci("http://example.com"));

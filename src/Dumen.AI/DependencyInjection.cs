@@ -15,8 +15,10 @@ public static class DependencyInjection
     {
         services.AddTransient<AsistanAraclari>();
         services.AddTransient<AsistanBaglami>();
-        services.AddTransient<GunlukOzetServisi>();
+        services.AddTransient(sp => new GunlukOzetServisi(sp.GetRequiredService<IChatClient>(),
+            sp.GetRequiredService<IOptions<AiAyarlari>>(), sp.GetService<ILogger<GunlukOzetServisi>>(), sp.GetRequiredService<AsistanDurumu>()));
         services.AddSingleton<AsistanBaglantisi>();
+        services.AddSingleton<AsistanDurumu>();
         services.AddSingleton<YonlendirenIstemci>();
 
         services.AddSingleton<IChatClient>(sp =>
@@ -35,7 +37,8 @@ public static class DependencyInjection
             sp.GetRequiredService<AsistanBaglami>(),
             sp.GetRequiredService<IAsistanAyarDeposu>(),
             sp.GetRequiredService<IOptions<AiAyarlari>>(),
-            sp.GetService<ILogger<DumenAsistanIstemcisi>>()));
+            sp.GetService<ILogger<DumenAsistanIstemcisi>>(),
+            sp.GetRequiredService<AsistanDurumu>()));
 
         return services;
     }

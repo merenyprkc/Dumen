@@ -7,7 +7,10 @@ namespace Dumen.AI;
 /// <summary>Ayarlar ekranı için: Gemini anahtarını dener, Ollama'da yüklü modelleri listeler.</summary>
 public sealed class AsistanBaglantisi(IOptions<AiAyarlari> ayarlar)
 {
-    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(15) };
+    private static readonly HttpClient Paylasilan = new() { Timeout = TimeSpan.FromSeconds(15) };
+
+    /// <summary>Testlerde sahte sunucu vermek için.</summary>
+    internal HttpClient Http { get; init; } = Paylasilan;
 
     /// <summary>Sorun yoksa null, varsa kullanıcıya gösterilecek mesaj. Model listesini ister, kullanım sınırından harcamaz.</summary>
     public async Task<string?> AnahtariDeneAsync(string anahtar, CancellationToken ct = default)
@@ -32,7 +35,18 @@ public sealed class AsistanBaglantisi(IOptions<AiAyarlari> ayarlar)
     }
 
     /// <summary>Ollama'da yüklü ve araç kullanabilen modeller; Ollama kapalıysa null.</summary>
-    public async Task<IReadOnlyList<string>?> OllamaModelleriAsync(CancellationToken ct = default)
+    public async Task<IReadOnlyList<string>?> OllamaModelleriAsync(CancellationToken ct = default) =>
+        (await ModellerAsync(ct))?
+            .Where(m => m.AracVar)
+            .Select(m => m.Ad)
+            .Where(ad => !ad.EndsWith("-cloud", StringComparison.Ordinal)) // bulut modelleri yerel değildir
+            .ToList();
+
+    /// <summary>Ollama'da yüklü bütün modellerin adları; Ollama kapalıysa null.</summary>
+    public async Task<IReadOnlyList<string>?> YukluModellerAsync(CancellationToken ct = default) =>
+        (await ModellerAsync(ct))?.Select(m => m.Ad).ToList();
+
+    private async Task<List<(string Ad, bool AracVar)>?> ModellerAsync(CancellationToken ct)
     {
         try
         {
@@ -41,13 +55,14 @@ public sealed class AsistanBaglantisi(IOptions<AiAyarlari> ayarlar)
             var json = await Http.GetStringAsync(ayarlar.Value.Endpoint.TrimEnd('/') + "/api/tags", sure.Token);
             using var belge = JsonDocument.Parse(json);
             return belge.RootElement.GetProperty("models").EnumerateArray()
-                .Where(m => !m.TryGetProperty("capabilities", out var y) || y.EnumerateArray().Any(x => x.GetString() == "tools"))
-                .Select(m => m.GetProperty("name").GetString()!)
-                .Where(ad => !ad.EndsWith("-cloud", StringComparison.Ordinal)) // bulut modelleri yerel değildir
+                .Select(m => (m.GetProperty("name").GetString()!,
+                    !m.TryGetProperty("capabilities", out var y) || y.EnumerateArray().Any(x => x.GetString() == "tools")))
                 .ToList();
         }
-        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or JsonException or KeyNotFoundException)
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or JsonException
+                                       or KeyNotFoundException or InvalidOperationException)
         {
+            if (ct.IsCancellationRequested) throw;
             return null;
         }
     }

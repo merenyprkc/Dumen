@@ -1,5 +1,6 @@
 using DevExpress.AIIntegration.Blazor.Chat.WebView;
 using DevExpress.XtraEditors;
+using Dumen.AI;
 using Dumen.Application.Dto;
 using Dumen.Application.Oturum;
 using Dumen.Application.Servisler;
@@ -24,6 +25,8 @@ public partial class AnaForm : XtraForm
     private readonly Panel _icerik = new() { Dock = DockStyle.Fill, BackColor = Marka.Zemin };
     private readonly Dictionary<string, Control> _ekranlar = [];
     private readonly AramaSonuclari _arama;
+    private readonly AsistanDurumPaneli _asistanDurumu = new() { Dock = DockStyle.Fill, Visible = false };
+    private readonly AsistanDurumu _durum;
 
     public AnaForm(IServiceProvider servisler, IOturum oturum)
     {
@@ -31,6 +34,7 @@ public partial class AnaForm : XtraForm
         IconOptions.Icon = Marka.Simgesi;
         _servisler = servisler;
         _oturum = oturum;
+        _durum = servisler.GetRequiredService<AsistanDurumu>();
         InitializeComponent();
 
         _ust = new UstCubuk(_oturum.AdSoyad ?? "");
@@ -77,6 +81,36 @@ public partial class AnaForm : XtraForm
         ResumeLayout(true);
 
         AsistaniTurkcelestir();
+        AsistanDurumunuKur();
+    }
+
+    /// <summary>
+    /// Asistan kullanılamıyorsa (Ollama kapalı, Gemini anahtarı hatalı) sohbet kapanır, yerine nedeni ve "Yeniden bağlan" çıkar.
+    /// Ayarlar değişince ya da düğmeye basılınca yeniden denetlenir.
+    /// </summary>
+    private void AsistanDurumunuKur()
+    {
+        dpAsistanIcerik.Controls.Add(_asistanDurumu);
+        _asistanDurumu.BringToFront();
+        _asistanDurumu.YenidenBaglanIstendi += () => _ = _durum.DenetleAsync();
+        _asistanDurumu.AyarlarIstendi += AyarlariAc;
+        _durum.Degisti += DurumDegisti;
+        if (_durum.Son is { } son) AsistanDurumunuGoster(son);
+    }
+
+    private void DurumDegisti(AsistanDurumSonucu d)
+    {
+        if (IsDisposed || !IsHandleCreated) return;
+        if (InvokeRequired) BeginInvoke(() => AsistanDurumunuGoster(d));
+        else AsistanDurumunuGoster(d);
+    }
+
+    private void AsistanDurumunuGoster(AsistanDurumSonucu d)
+    {
+        if (IsDisposed) return;
+        _asistanDurumu.Goster(d);
+        _asistanDurumu.Visible = !d.Hazir;
+        aiChat.Visible = d.Hazir;
     }
 
     /// <summary>Asistan panelindeki yazılar Türkçe; altta tasarımdaki hızlı öneri düğmeleri.</summary>
@@ -101,6 +135,7 @@ public partial class AnaForm : XtraForm
         if (_acilisMesaji is { } mesaj) Bildirim.Goster(this, mesaj, saniye: 10);
         _acilisMesaji = null;
         _ = RozetleriGuncelleAsync();
+        if (_ust.BtnAsistan.Visible && _durum.Son?.Hazir != true) _ = _durum.DenetleAsync();
         _istekSayaci.Tick += async (_, _) =>
         {
             _istekSayaci.Stop(); // yavaş bağlantıda sorgular üst üste binmesin
@@ -115,6 +150,7 @@ public partial class AnaForm : XtraForm
     protected override void OnFormClosed(FormClosedEventArgs e)
     {
         if (Acik == this) Acik = null;
+        _durum.Degisti -= DurumDegisti;
         _istekSayaci.Stop();
         _tepsi?.Dispose();
         base.OnFormClosed(e);
@@ -380,6 +416,8 @@ public partial class AnaForm : XtraForm
         var tema = Temalar.Gecerli;
         using (var ayarlar = ActivatorUtilities.CreateInstance<AyarlarFormu>(_servisler))
             ayarlar.ShowDialog(this);
+        // Sağlayıcı ya da anahtar değişmiş olabilir: asistan yeniden denetlenir
+        if (_ust.BtnAsistan.Visible) _ = _durum.DenetleAsync();
         if (Temalar.Gecerli != tema)
         {
             // Ekranlar renkleri kurulurken alır: tema değişince pencere aynı ekranla yeniden açılır

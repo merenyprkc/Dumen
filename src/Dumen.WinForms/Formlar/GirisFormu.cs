@@ -188,7 +188,7 @@ public sealed class GirisFormu : XtraForm
         _btnKaydol.Enabled = false;
         try
         {
-            var sonuc = await _kimlik.KaydolAsync(new KayitDto(_kAd.Text, _kEposta.Text, _kKullanici.Text, _kSifre.Text));
+            var sonuc = await UyanirkenBekle(_kimlik.KaydolAsync(new KayitDto(_kAd.Text, _kEposta.Text, _kKullanici.Text, _kSifre.Text)), _btnKaydol, _kHata);
             if (sonuc.Basarili)
             {
                 Hatirla(_kEposta.Text.Trim());
@@ -206,6 +206,7 @@ public sealed class GirisFormu : XtraForm
         {
             UseWaitCursor = false;
             _btnKaydol.Enabled = true;
+            _btnKaydol.Text = "Hesap oluştur";
         }
     }
 
@@ -326,7 +327,7 @@ public sealed class GirisFormu : XtraForm
         _btnGiris.Enabled = false;
         try
         {
-            var sonuc = await islem();
+            var sonuc = await UyanirkenBekle(islem(), _btnGiris, _lblHata);
             if (sonuc.Basarili)
             {
                 DialogResult = DialogResult.OK;
@@ -345,8 +346,34 @@ public sealed class GirisFormu : XtraForm
         {
             UseWaitCursor = false;
             _btnGiris.Enabled = true;
+            _btnGiris.Text = "Giriş yap";
+            _lblHata.Appearance.ForeColor = Marka.Bordo;
         }
         return false;
+    }
+
+    /// <summary>
+    /// Ücretsiz sunucu uyuyorsa ilk istek bir dakika kadar sürer. İki saniyede cevap gelmezse düğmede ve altında
+    /// "Sunucu uyanıyor" yazar; kullanıcı uygulamanın donduğunu düşünmez.
+    /// </summary>
+    private async Task<T> UyanirkenBekle<T>(Task<T> istek, SimpleButton dugme, LabelControl bilgi)
+    {
+        if (await Task.WhenAny(istek, Task.Delay(2000)) != istek && !IsDisposed)
+        {
+            dugme.Text = "Sunucu uyanıyor...";
+            bilgi.Appearance.ForeColor = Marka.SoluMetin;
+            bilgi.Text = "Sunucu bir süredir kullanılmadığı için uyuyordu, açılması bir dakika kadar sürebilir. Lütfen bekle.";
+            Yerlestir();
+        }
+        try { return await istek; }
+        finally
+        {
+            if (!IsDisposed)
+            {
+                bilgi.Text = "";
+                bilgi.Appearance.ForeColor = Marka.Bordo;
+            }
+        }
     }
 
     /// <summary>Yeşil yuvarlak kare içinde dümen simgesi.</summary>

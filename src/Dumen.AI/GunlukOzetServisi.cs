@@ -10,7 +10,7 @@ namespace Dumen.AI;
 /// ya da zaman aşımına uğrarsa kuralla yazılmış kısa özet döner; panel hiçbir zaman beklemez veya hata göstermez.
 /// </summary>
 public sealed class GunlukOzetServisi(
-    IChatClient istemci, IOptions<AiAyarlari> ayarlar, ILogger<GunlukOzetServisi>? log = null)
+    IChatClient istemci, IOptions<AiAyarlari> ayarlar, ILogger<GunlukOzetServisi>? log = null, AsistanDurumu? durum = null)
 {
     private static readonly TimeSpan ZamanAsimi = TimeSpan.FromSeconds(25);
 
@@ -21,6 +21,8 @@ public sealed class GunlukOzetServisi(
     {
         var yedek = (panel.KisaOzet(), false);
         if (!ayarlar.Value.Etkin || panel.Kartlar.AcikGorev == 0) return yedek;
+        // Asistan kullanılamıyorsa (Ollama kapalı, anahtar hatalı) istek hiç gönderilmez, beklemeden kısa özet gösterilir
+        if (durum is not null && (durum.Son ?? await durum.DenetleAsync(ct)).Hazir == false) return yedek;
 
         var veri = VeriMetni(panel);
         if (_son is { } son && son.Veri == veri) return (son.Metin, true);

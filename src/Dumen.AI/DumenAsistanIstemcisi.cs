@@ -12,7 +12,7 @@ namespace Dumen.AI;
 /// </summary>
 public sealed class DumenAsistanIstemcisi(
     IChatClient ic, AsistanAraclari araclar, AsistanBaglami baglam, IAsistanAyarDeposu depo,
-    IOptions<AiAyarlari> ayarlar, ILogger<DumenAsistanIstemcisi>? log = null)
+    IOptions<AiAyarlari> ayarlar, ILogger<DumenAsistanIstemcisi>? log = null, AsistanDurumu? durum = null)
     : DelegatingChatClient(ic)
 {
     public override async Task<ChatResponse> GetResponseAsync(
@@ -45,8 +45,10 @@ public sealed class DumenAsistanIstemcisi(
                         parca = new ChatResponseUpdate(ChatRole.Assistant, YedekNotu);
                     }
                 }
-                catch (Exception ex) when (ex is not OperationCanceledException)
+                catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
                 {
+                    // Bağlantı ya da anahtar sorunuysa panel kapanır ve "Yeniden bağlan" gösterilir
+                    if (BaglantiHatasiMi(ex)) durum?.Koptu(ex);
                     parca = new ChatResponseUpdate(ChatRole.Assistant, HataMesaji(ex));
                     bitti = true;
                 }
@@ -109,6 +111,15 @@ public sealed class DumenAsistanIstemcisi(
     }
 
     private const string YedekNotu = "\n\n(Gemini'ye şu an ulaşılamadığı için bilgisayarındaki yedek modelle cevapladım.)";
+
+    /// <summary>Yapay zekaya hiç ulaşılamadı mı (Ollama kapalı, internet yok, anahtar reddedildi)?</summary>
+    internal static bool BaglantiHatasiMi(Exception ex)
+    {
+        if (ex is AnahtarGecersizException or AsistanKullanilamiyorException) return true;
+        for (var e = ex; e is not null; e = e.InnerException)
+            if (e is HttpRequestException or System.Net.Sockets.SocketException) return true;
+        return false;
+    }
 
     private string HataMesaji(Exception ex)
     {

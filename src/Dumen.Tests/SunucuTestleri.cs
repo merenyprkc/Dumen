@@ -23,6 +23,7 @@ namespace Dumen.Tests;
 public sealed class SunucuTestleri : IDisposable
 {
     private readonly WebApplicationFactory<Program> _sunucu;
+    private readonly SahteEposta _eposta = new();
 
     public SunucuTestleri()
     {
@@ -32,6 +33,8 @@ public sealed class SunucuTestleri : IDisposable
             b.UseSetting("ConnectionStrings:Dumen", "Host=yok.invalid;Username=x;Password=x");
             b.ConfigureTestServices(s =>
             {
+                s.RemoveAll<IEpostaGonderici>();
+                s.AddSingleton<IEpostaGonderici>(_eposta);
                 s.RemoveAll<IDbContextFactory<DumenDbContext>>();
                 s.RemoveAll<DbContextOptions<DumenDbContext>>();
                 s.RemoveAll<IDbContextOptionsConfiguration<DumenDbContext>>();
@@ -72,7 +75,7 @@ public sealed class SunucuTestleri : IDisposable
         }
         // Girişsiz çağrılabilen metot eklenirse bilerek eklenmiş olsun
         Sozlesme.Servisler.SelectMany(s => s.GetMethods()).Where(m => m.IsDefined(typeof(GirisGerekmezAttribute))).Select(m => m.Name)
-            .ShouldBe(["GirisYapAsync", "KaydolAsync"]);
+            .ShouldBe(["GirisYapAsync", "KaydolAsync", "SifreKoduGonderAsync", "SifreSifirlaAsync"]);
     }
 
     [Fact]
@@ -167,6 +170,21 @@ public sealed class SunucuTestleri : IDisposable
         b.Oturum.GirisYapildiMi.ShouldBeFalse();
         await using var db = await _sunucu.Services.CreateScope().ServiceProvider.GetRequiredService<IDbContextFactory<DumenDbContext>>().CreateDbContextAsync();
         (await db.OturumAnahtarlari.CountAsync()).ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task Sifresini_unutan_kodla_girer_ve_eski_oturumlar_kapanir()
+    {
+        var eski = Yeni();
+        await eski.KaydolAsync("ben");
+        await eski.Ekip.KurAsync("Ekip");
+
+        var b = Yeni();
+        await b.Kimlik.SifreKoduGonderAsync("ben@test.com");
+        (await b.Kimlik.SifreSifirlaAsync("ben@test.com", _eposta.Gidenler.Single().Kod, "YeniSifre1!")).Basarili.ShouldBeTrue();
+        b.Oturum.EkipAdi.ShouldBe("Ekip");
+        (await b.Projeler.ListeleAsync()).ShouldBeEmpty();
+        (await Should.ThrowAsync<SunucuException>(() => eski.Projeler.ListeleAsync())).Message.ShouldContain("süresi doldu");
     }
 
     [Fact]

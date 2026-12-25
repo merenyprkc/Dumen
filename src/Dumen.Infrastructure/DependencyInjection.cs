@@ -2,6 +2,7 @@ using Dumen.Application.Oturum;
 using Dumen.Application.Servisler;
 using Dumen.Domain.Varliklar;
 using Dumen.Infrastructure.Dosyalar;
+using Dumen.Infrastructure.Epostalar;
 using Dumen.Infrastructure.Servisler;
 using Dumen.Infrastructure.Veri;
 using Microsoft.AspNetCore.Identity;
@@ -48,6 +49,17 @@ public static class DependencyInjection
         services.AddTransient<IOrnekVeriServisi, OrnekVeriServisi>();
         services.AddTransient<IEkKayitServisi, EkKayitServisi>();
         services.TryAddSingleton<IDosyaDeposu, KapaliDepo>(); // anahtar yazılınca AddDumenDosyaDeposu ile değişir
+        services.TryAddSingleton<IEpostaGonderici, KapaliEposta>(); // anahtar yazılınca AddDumenEposta ile değişir
+        return services;
+    }
+
+    /// <summary>Şifre sıfırlama kodları için Brevo. Anahtar ya da gönderen adresi yoksa şifre sıfırlama kapalı kalır.</summary>
+    public static IServiceCollection AddDumenEposta(this IServiceCollection services, string? anahtar, string? gonderen)
+    {
+        if (string.IsNullOrWhiteSpace(anahtar) || string.IsNullOrWhiteSpace(gonderen)) return services;
+        services.RemoveAll<IEpostaGonderici>();
+        services.AddSingleton<IEpostaGonderici>(sp => new BrevoGonderici(anahtar.Trim(), gonderen.Trim(),
+            new HttpClient { Timeout = TimeSpan.FromSeconds(30) }, sp.GetService<ILogger<BrevoGonderici>>()));
         return services;
     }
 

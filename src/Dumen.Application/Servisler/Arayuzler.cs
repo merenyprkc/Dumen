@@ -18,6 +18,24 @@ public interface IKimlikServisi
     Task<GirisSonucu> KaydolAsync(KayitDto dto, CancellationToken ct = default);
     [EkipGerekmez]
     Task SifreDegistirAsync(string eskiSifre, string yeniSifre, CancellationToken ct = default);
+    /// <summary>
+    /// Hesabın e-postasına şifre sıfırlama kodu gönderir. Hesap yoksa ya da gönderim sınırı dolduysa da hata vermez;
+    /// hesabın olup olmadığı buradan anlaşılmaz.
+    /// </summary>
+    [GirisGerekmez]
+    Task SifreKoduGonderAsync(string kullaniciAdi, CancellationToken ct = default);
+    /// <summary>Kod doğruysa yeni şifreyi kaydeder, diğer bütün oturumları kapatır ve oturumu başlatır.</summary>
+    [GirisGerekmez]
+    Task<GirisSonucu> SifreSifirlaAsync(string kullaniciAdi, string kod, string yeniSifre, CancellationToken ct = default);
+}
+
+/// <summary>Sunucunun gönderdiği e-postalar.</summary>
+public interface IEpostaGonderici
+{
+    /// <summary>E-posta servisinin anahtarı girilmiş mi?</summary>
+    bool Hazir { get; }
+    /// <summary>Gönderilemezse hata fırlatmaz, sunucunun günlüğüne yazar.</summary>
+    Task SifreKoduGonderAsync(string eposta, string kod, int gecerlilikDakika);
 }
 
 /// <summary>Sunucudaki oturum: masaüstü, yetkilerinin güncel olup olmadığını buradan öğrenir.</summary>

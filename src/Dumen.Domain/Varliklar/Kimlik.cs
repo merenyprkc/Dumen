@@ -94,3 +94,20 @@ public class OturumAnahtari
     public DateTime OlusturmaTarihi { get; set; }
     public DateTime BitisTarihi { get; set; }
 }
+
+/// <summary>
+/// "Şifremi unuttum" için e-postayla gönderilen kod. Kodun kendisi değil özeti saklanır. Kullanılan kodun süresi hemen
+/// bitirilir; satır, günlük gönderim sınırı sayılabilsin diye bir gün durur, sonra gerçekten silinir.
+/// </summary>
+public class SifreSifirlamaKodu
+{
+    public int Id { get; set; }
+    public int KullaniciId { get; set; }
+    public Kullanici Kullanici { get; set; } = null!;
+    public string Ozet { get; set; } = "";
+    public int DenemeSayisi { get; set; }
+    public DateTime OlusturmaTarihi { get; set; }
+    public DateTime BitisTarihi { get; set; }
+    /// <summary>Aynı anda gelen denemeler sayacı atlatamasın.</summary>
+    public uint SatirSurumu { get; set; }
+}

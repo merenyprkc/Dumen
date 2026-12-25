@@ -1,5 +1,6 @@
 using Dumen.Application.Dto;
 using Dumen.Application.Oturum;
+using Dumen.Application.Servisler;
 using Dumen.Domain.Varliklar;
 using Dumen.Infrastructure.Servisler;
 using Dumen.Infrastructure.Veri;
@@ -8,6 +9,18 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Dumen.Tests;
+
+/// <summary>E-posta göndermez, gönderilecek kodları saklar.</summary>
+internal sealed class SahteEposta : IEpostaGonderici
+{
+    public bool Hazir { get; set; } = true;
+    public List<(string Adres, string Kod)> Gidenler { get; } = [];
+    public Task SifreKoduGonderAsync(string eposta, string kod, int gecerlilikDakika)
+    {
+        Gidenler.Add((eposta, kod));
+        return Task.CompletedTask;
+    }
+}
 
 /// <summary>
 /// Bellek içi veritabanı ve oturum. Varsayılan olarak "ben" hesabıyla giriş yapılmış ve "Test ekibi" kurulmuş olur
@@ -25,7 +38,8 @@ internal sealed class TestOrtami
 
     public MasaustuOturum Oturum { get; } = new();
     public IDbContextFactory<DumenDbContext> Db { get; }
-    public KimlikServisi Kimlik => new(Db, Hasher, Oturum);
+    public SahteEposta Eposta { get; } = new();
+    public KimlikServisi Kimlik => new(Db, Hasher, Oturum, Eposta);
     public EkipServisi Ekip => new(Db, Oturum);
     public ProjeServisi Projeler => new(Db, Oturum);
     public GorevServisi Gorevler => new(Db, Oturum);

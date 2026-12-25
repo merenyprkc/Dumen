@@ -6,7 +6,7 @@ using Dumen.Application.Servisler;
 
 namespace Dumen.Application.Sunucu;
 
-/// <summary>Giriş yapmadan çağrılabilir (giriş ve kayıt).</summary>
+/// <summary>Giriş yapmadan çağrılabilir (giriş, kayıt ve şifre sıfırlama).</summary>
 [AttributeUsage(AttributeTargets.Method)]
 public sealed class GirisGerekmezAttribute : Attribute;
 

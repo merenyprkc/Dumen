@@ -22,6 +22,7 @@ public class DumenDbContext(DbContextOptions<DumenDbContext> options, IOturum? o
 
     public DbSet<Kullanici> Kullanicilar => Set<Kullanici>();
     public DbSet<OturumAnahtari> OturumAnahtarlari => Set<OturumAnahtari>();
+    public DbSet<SifreSifirlamaKodu> SifreSifirlamaKodlari => Set<SifreSifirlamaKodu>();
     public DbSet<Ekip> Ekipler => Set<Ekip>();
     public DbSet<AltEkip> AltEkipler => Set<AltEkip>();
     public DbSet<EkipUyeligi> EkipUyelikleri => Set<EkipUyeligi>();

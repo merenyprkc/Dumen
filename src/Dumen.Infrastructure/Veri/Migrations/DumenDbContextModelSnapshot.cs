@@ -1387,6 +1387,44 @@ namespace Dumen.Infrastructure.Veri.Migrations
                     b.ToTable("Roller");
                 });
 
+            modelBuilder.Entity("Dumen.Domain.Varliklar.SifreSifirlamaKodu", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("BitisTarihi")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<int>("DenemeSayisi")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("KullaniciId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("OlusturmaTarihi")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<string>("Ozet")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<uint>("SatirSurumu")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("KullaniciId");
+
+                    b.ToTable("SifreSifirlamaKodlari");
+                });
+
             modelBuilder.Entity("Dumen.Domain.Varliklar.Yetki", b =>
                 {
                     b.Property<int>("Id")
@@ -1829,6 +1867,17 @@ namespace Dumen.Infrastructure.Veri.Migrations
                         .IsRequired();
 
                     b.Navigation("Ekip");
+                });
+
+            modelBuilder.Entity("Dumen.Domain.Varliklar.SifreSifirlamaKodu", b =>
+                {
+                    b.HasOne("Dumen.Domain.Varliklar.Kullanici", "Kullanici")
+                        .WithMany()
+                        .HasForeignKey("KullaniciId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Kullanici");
                 });
 
             modelBuilder.Entity("Dumen.Domain.Varliklar.Yorum", b =>

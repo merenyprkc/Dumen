@@ -16,7 +16,7 @@ if (Environment.GetEnvironmentVariable("PORT") is { Length: > 0 } port)
 // Dosyalar sunucudan geçmediği için istekler küçüktür
 builder.WebHost.ConfigureKestrel(k => k.Limits.MaxRequestBodySize = 1024 * 1024);
 
-// Şifre ve anahtarlar yalnızca sunucunun ortam değişkenlerinde durur: ConnectionStrings__Dumen, Supabase__Anahtar
+// Şifre ve anahtarlar yalnızca sunucunun ortam değişkenlerinde durur: ConnectionStrings__Dumen, Supabase__Anahtar, Eposta__Anahtar
 var baglanti = builder.Configuration.GetConnectionString("Dumen");
 if (string.IsNullOrWhiteSpace(baglanti))
     throw new InvalidOperationException("Veritabanı bağlantı adresi yok. ConnectionStrings__Dumen ortam değişkenini ekleyin.");
@@ -27,6 +27,7 @@ ayar.MaxPoolSize = Math.Min(ayar.MaxPoolSize, 10); // Supabase'in ücretsiz plan
 builder.Services.AddDumenAltyapi(ayar.ConnectionString);
 builder.Services.AddDumenDosyaDeposu(DepoAyari.Olustur(
     builder.Configuration["Supabase:Adres"], builder.Configuration["Supabase:Anahtar"], baglanti));
+builder.Services.AddDumenEposta(builder.Configuration["Eposta:Anahtar"], builder.Configuration["Eposta:Gonderen"]);
 builder.Services.AddSingleton<VeritabaniHazirligi>();
 builder.Services.AddResponseCompression(o => o.EnableForHttps = true);
 // Şifre denemelerini yavaşlatır; hesap kilidi ayrıca KimlikServisi'nde

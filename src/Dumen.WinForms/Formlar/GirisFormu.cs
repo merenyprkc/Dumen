@@ -10,7 +10,7 @@ namespace Dumen.WinForms.Formlar;
 
 /// <summary>
 /// Giriş ekranı: krem zemin, ortada logo ve sade bir form. E-posta ya da kullanıcı adıyla girilir.
-/// Hesabı olmayan "Kaydol" ile aynı pencerede kayıt formuna geçer. Arayüz kodla kurulur.
+/// Hesabı olmayan "Kaydol" ile, şifresini unutan "Şifremi unuttum" ile aynı pencerede başka forma geçer. Arayüz kodla kurulur.
 /// </summary>
 public sealed class GirisFormu : XtraForm
 {
@@ -19,6 +19,10 @@ public sealed class GirisFormu : XtraForm
 
     private const string AltMetin = "Dümen · Küçük ekipler ve öğrenci grupları için";
     private const string UyaniyorMetni = "Sunucu uyanıyor, bu bir dakika kadar sürebilir...";
+
+    private const string KodGonderMetni = "Kod gönder";
+    private const string SifirlaMetni = "Şifreyi değiştir ve gir";
+    private const string TekrarMetni = "Tekrar gönder";
 
     private readonly IKimlikServisi _kimlik;
     private readonly SunucuBaglantisi _sunucu;
@@ -34,6 +38,20 @@ public sealed class GirisFormu : XtraForm
     private readonly TextEdit _kSifre = new(), _kSifre2 = new();
     private readonly SimpleButton _btnKaydol = Dugme.Birincil("Hesap oluştur", 348, 46);
     private readonly LabelControl _kHata = Yazi.Olustur("", Marka.Yazi(9.5f), Marka.Bordo);
+
+    private readonly KartPanel _unuttum = new() { Size = new Size(420, 400), Visible = false };
+    private readonly TextEdit _uKullanici = new();
+    private readonly SimpleButton _btnKod = Dugme.Birincil(KodGonderMetni, 348, 46);
+    private readonly LabelControl _uHata = Yazi.Olustur("", Marka.Yazi(9.5f), Marka.Bordo);
+
+    private readonly KartPanel _yeniSifre = new() { Size = new Size(420, 580), Visible = false };
+    private readonly TextEdit _yKod = new(), _ySifre = new(), _ySifre2 = new();
+    private readonly SimpleButton _btnSifirla = Dugme.Birincil(SifirlaMetni, 348, 46);
+    private readonly LabelControl _yHata = Yazi.Olustur("", Marka.Yazi(9.5f), Marka.Bordo);
+    private readonly System.Windows.Forms.Timer _tekrarSayaci = new() { Interval = 1000 };
+    private LabelControl _tekrar = null!;
+    private int _tekrarKalan;
+
     private readonly LabelControl _lblAlt = Yazi.Olustur(AltMetin, Marka.Yazi(9f), Marka.SoluMetin);
 
     public GirisFormu(IKimlikServisi kimlik, SunucuBaglantisi sunucu)
@@ -49,6 +67,8 @@ public sealed class GirisFormu : XtraForm
         BackColor = Marka.Zemin;
         Kur();
         KayitKur();
+        UnuttumKur();
+        YeniSifreKur();
     }
 
     private void Kur()
@@ -71,8 +91,10 @@ public sealed class GirisFormu : XtraForm
 
         var lblSifre = Etiket("Şifre", x, y);
         var unuttum = Dugme.Baglanti("Şifremi unuttum", Marka.Yesil, () =>
-            XtraMessageBox.Show(this, "Şifre sıfırlama henüz yok. Şifreni hatırlıyorsan giriş yaptıktan sonra avatarına tıklayıp \"Şifremi değiştir\" ile yenisini belirleyebilirsin.",
-                "Şifremi unuttum", MessageBoxButtons.OK, MessageBoxIcon.Information));
+        {
+            if (_txtKullanici.Text.Trim().Length > 0) _uKullanici.Text = _txtKullanici.Text.Trim();
+            Goster(_unuttum);
+        });
         unuttum.Appearance.Font = new Font("Segoe UI Semibold", 9f, FontStyle.Underline);
         unuttum.Location = new Point(x + w - TextRenderer.MeasureText("Şifremi unuttum", unuttum.Appearance.Font).Width, y);
         y += 22;
@@ -98,7 +120,7 @@ public sealed class GirisFormu : XtraForm
 
         var ayrac = new Ayrac { Location = new Point(x, y), Size = new Size(w, 20) };
         y += 30;
-        var kaydol = AltBaglanti("Bir hesabın yok mu?", "Kaydol", y, () => KayitGoster(true));
+        var kaydol = AltBaglanti("Bir hesabın yok mu?", "Kaydol", y, () => Goster(_kayit));
         y += 40;
 
         _lblHata.AutoSizeMode = LabelAutoSizeMode.Vertical;
@@ -109,7 +131,7 @@ public sealed class GirisFormu : XtraForm
 
         _kart.Controls.AddRange([logo, baslik, alt, lblKullanici, _txtKullanici, lblSifre, unuttum, _txtSifre, _chkHatirla, _btnGiris, ayrac, _lblHata]);
         _kart.Controls.AddRange(kaydol);
-        Controls.AddRange([_kart, _kayit, _lblAlt]);
+        Controls.AddRange([_kart, _kayit, _unuttum, _yeniSifre, _lblAlt]);
         AcceptButton = _btnGiris;
         Resize += (_, _) => Yerlestir();
         Yerlestir();
@@ -144,7 +166,7 @@ public sealed class GirisFormu : XtraForm
         _btnKaydol.Click += async (_, _) => await KaydolAsync();
         alanlar.Add(_btnKaydol);
         y += 64;
-        alanlar.AddRange(AltBaglanti("Zaten hesabın var mı?", "Giriş yap", y, () => KayitGoster(false), _kayit));
+        alanlar.AddRange(AltBaglanti("Zaten hesabın var mı?", "Giriş yap", y, () => Goster(_kart), _kayit));
         y += 34;
 
         _kHata.AutoSizeMode = LabelAutoSizeMode.Vertical;
@@ -165,14 +187,156 @@ public sealed class GirisFormu : XtraForm
         _kKullanici.KeyPress += (_, _) => _kKullanici.Tag = true; // elle yazınca öneri durur
     }
 
-    private void KayitGoster(bool kayit)
+    /// <summary>"Şifremi unuttum": hesabı sorar, e-postasına kod gönderir.</summary>
+    private void UnuttumKur()
     {
-        _kart.Visible = !kayit;
-        _kayit.Visible = kayit;
-        AcceptButton = kayit ? _btnKaydol : _btnGiris;
-        _lblHata.Text = _kHata.Text = "";
+        const int x = 36, w = 348;
+        var y = 32;
+        var baslik = Ortala(Yazi.Olustur("Şifremi unuttum", Marka.Kalin(18f), Marka.Bordo), y, _unuttum);
+        y += 46;
+        var alt = Aciklama("Hesabının e-postasına 6 haneli bir kod göndereceğiz. Kodla yeni şifreni belirleyebilirsin.", x, y, w);
+        y += 56;
+        var etiket = Etiket("E-posta ya da kullanıcı adı", x, y);
+        y += 22;
+        Kutu(_uKullanici, x, y, w, "ornek@okul.edu.tr");
+        y += 62;
+        _btnKod.Location = new Point(x, y);
+        _btnKod.Click += async (_, _) => await KodGonderAsync();
+        y += 62;
+        _unuttum.Controls.AddRange([baslik, alt, etiket, _uKullanici, _btnKod, SatirliYazi(_uHata, x, y + 34, w)]);
+        _unuttum.Controls.AddRange(AltBaglanti("Şifreni hatırladın mı?", "Giriş yap", y, () => Goster(_kart), _unuttum));
+    }
+
+    /// <summary>E-postayla gelen kod ve yeni şifre.</summary>
+    private void YeniSifreKur()
+    {
+        const int x = 36, w = 348;
+        var y = 32;
+        var baslik = Ortala(Yazi.Olustur("Yeni şifre belirle", Marka.Kalin(18f), Marka.Bordo), y, _yeniSifre);
+        y += 46;
+        var alt = Aciklama("Hesabın varsa e-postana 6 haneli bir kod gönderildi. Birkaç dakikada gelmezse istenmeyen posta klasörüne de bak. " +
+                           "Günde en fazla 5 kod gönderilir.", x, y, w);
+        y += 74;
+        var alanlar = new List<Control> { baslik, alt };
+        void Alan(string etiket, TextEdit kutu, string ipucu, bool sifre)
+        {
+            alanlar.Add(Etiket(etiket, x, y));
+            y += 22;
+            Kutu(kutu, x, y, w, ipucu);
+            kutu.Properties.UseSystemPasswordChar = sifre;
+            alanlar.Add(kutu);
+            y += 54;
+        }
+        Alan("Kod", _yKod, "6 haneli kod", false);
+        Alan("Yeni şifre", _ySifre, "En az 8 karakter", true);
+        Alan("Yeni şifre (tekrar)", _ySifre2, "Şifreni tekrar yaz", true);
+
+        _btnSifirla.Location = new Point(x, y + 4);
+        _btnSifirla.Click += async (_, _) => await SifirlaAsync();
+        alanlar.Add(_btnSifirla);
+        y += 64;
+        var tekrar = AltBaglanti("Kod gelmedi mi?", TekrarMetni, y, async () => { if (_tekrarKalan == 0) await KodGonderAsync(); }, _yeniSifre);
+        _tekrar = (LabelControl)tekrar[1];
+        alanlar.AddRange(tekrar);
+        y += 28;
+        alanlar.AddRange(AltBaglanti("Şifreni hatırladın mı?", "Giriş yap", y, () => Goster(_kart), _yeniSifre));
+        alanlar.Add(SatirliYazi(_yHata, x, y + 32, w));
+        _yeniSifre.Controls.AddRange([.. alanlar]);
+
+        _tekrarSayaci.Tick += (_, _) => TekrarSay(_tekrarKalan - 1);
+        FormClosed += (_, _) => _tekrarSayaci.Dispose();
+    }
+
+    /// <summary>Sunucu dakikada bir kod gönderir; o süre dolana kadar bağlantıda geri sayım görünür.</summary>
+    private void TekrarSay(int saniye)
+    {
+        _tekrarKalan = saniye;
+        _tekrarSayaci.Enabled = saniye > 0;
+        _tekrar.Text = saniye > 0 ? $"{TekrarMetni} ({saniye})" : TekrarMetni;
+    }
+
+    private async Task KodGonderAsync()
+    {
+        var ilk = _unuttum.Visible;
+        var (dugme, hata, metin) = ilk ? (_btnKod, _uHata, KodGonderMetni) : (_btnSifirla, _yHata, SifirlaMetni);
+        hata.Text = "";
+        if (string.IsNullOrWhiteSpace(_uKullanici.Text))
+        {
+            hata.Text = "E-postanı ya da kullanıcı adını yaz.";
+            return;
+        }
+        UseWaitCursor = true;
+        dugme.Enabled = _uKullanici.Enabled = _tekrar.Enabled = false;
+        try
+        {
+            await UyanirkenBekle(_kimlik.SifreKoduGonderAsync(_uKullanici.Text.Trim()), dugme, hata);
+            if (IsDisposed) return;
+            TekrarSay(60);
+            _yKod.Text = "";
+            if (ilk && _unuttum.Visible) Goster(_yeniSifre);
+        }
+        catch (Exception ex)
+        {
+            hata.Text = ex.GetBaseException().Message;
+        }
+        finally
+        {
+            UseWaitCursor = false;
+            dugme.Enabled = _uKullanici.Enabled = _tekrar.Enabled = true;
+            dugme.Text = metin;
+        }
+    }
+
+    private async Task SifirlaAsync()
+    {
+        _yHata.Text = "";
+        if (_yKod.Text.Trim().Length != 6)
+        {
+            _yHata.Text = "E-postana gelen 6 haneli kodu yaz.";
+            _yKod.Focus();
+            return;
+        }
+        if (_ySifre.Text != _ySifre2.Text)
+        {
+            _yHata.Text = "Şifreler aynı değil.";
+            _ySifre2.Focus();
+            return;
+        }
+        var kullanici = _uKullanici.Text.Trim();
+        UseWaitCursor = true;
+        _btnSifirla.Enabled = _tekrar.Enabled = false;
+        try
+        {
+            var sonuc = await UyanirkenBekle(_kimlik.SifreSifirlaAsync(kullanici, _yKod.Text.Trim(), _ySifre.Text), _btnSifirla, _yHata);
+            if (sonuc.Basarili)
+            {
+                Hatirla(kullanici);
+                DialogResult = DialogResult.OK;
+                Close();
+                return;
+            }
+            _yHata.Text = sonuc.Hata;
+        }
+        catch (Exception ex)
+        {
+            _yHata.Text = ex.GetBaseException().Message;
+        }
+        finally
+        {
+            UseWaitCursor = false;
+            _btnSifirla.Enabled = _tekrar.Enabled = true;
+            _btnSifirla.Text = SifirlaMetni;
+        }
+    }
+
+    private void Goster(KartPanel kart)
+    {
+        foreach (var k in new[] { _kart, _kayit, _unuttum, _yeniSifre }) k.Visible = k == kart;
+        AcceptButton = kart == _kayit ? _btnKaydol : kart == _unuttum ? _btnKod : kart == _yeniSifre ? _btnSifirla : _btnGiris;
+        _lblHata.Text = _kHata.Text = _uHata.Text = _yHata.Text = "";
+        if (kart != _yeniSifre) _ySifre.Text = _ySifre2.Text = "";
         Yerlestir();
-        (kayit ? _kAd : (Control)_txtKullanici).Focus();
+        (kart == _kayit ? _kAd : kart == _unuttum ? _uKullanici : kart == _yeniSifre ? _yKod : (Control)_txtKullanici).Focus();
     }
 
     private async Task KaydolAsync()
@@ -227,7 +391,7 @@ public sealed class GirisFormu : XtraForm
 
     private void Yerlestir()
     {
-        var kart = _kayit.Visible ? _kayit : _kart;
+        var kart = new[] { _kayit, _unuttum, _yeniSifre }.FirstOrDefault(k => k.Visible) ?? _kart;
         kart.Location = new Point((ClientSize.Width - kart.Width) / 2, Math.Max(16, (ClientSize.Height - kart.Height - 40) / 2));
         _lblAlt.Location = new Point((ClientSize.Width - _lblAlt.Width) / 2, kart.Bottom + 16);
     }
@@ -236,6 +400,25 @@ public sealed class GirisFormu : XtraForm
     {
         var w = TextRenderer.MeasureText(l.Text, l.Appearance.Font).Width;
         l.Location = new Point(((kart ?? _kart).Width - w) / 2, y);
+        return l;
+    }
+
+    private static LabelControl Aciklama(string metin, int x, int y, int w)
+    {
+        var l = Yazi.Olustur(metin, Marka.Yazi(10f), Marka.SoluMetin);
+        SatirliYazi(l, x, y, w);
+        return l;
+    }
+
+    /// <summary>Verilen genişlikte satırlara bölünen, ortalanmış yazı.</summary>
+    private static LabelControl SatirliYazi(LabelControl l, int x, int y, int w)
+    {
+        l.AutoSizeMode = LabelAutoSizeMode.Vertical;
+        l.Width = w;
+        l.Location = new Point(x, y);
+        l.Appearance.TextOptions.HAlignment = DevExpress.Utils.HorzAlignment.Center;
+        l.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
+        l.Appearance.Options.UseTextOptions = true;
         return l;
     }
 
@@ -358,6 +541,12 @@ public sealed class GirisFormu : XtraForm
     /// </summary>
     private async Task<T> UyanirkenBekle<T>(Task<T> istek, SimpleButton dugme, LabelControl bilgi)
     {
+        await UyanirkenBekle((Task)istek, dugme, bilgi);
+        return await istek;
+    }
+
+    private async Task UyanirkenBekle(Task istek, SimpleButton dugme, LabelControl bilgi)
+    {
         if (await Task.WhenAny(istek, Task.Delay(2000)) != istek && !IsDisposed)
         {
             dugme.Text = "Sunucu uyanıyor...";
@@ -365,7 +554,7 @@ public sealed class GirisFormu : XtraForm
             bilgi.Text = "Sunucu bir süredir kullanılmadığı için uyuyordu, açılması bir dakika kadar sürebilir. Lütfen bekle.";
             Yerlestir();
         }
-        try { return await istek; }
+        try { await istek; }
         finally
         {
             if (!IsDisposed)

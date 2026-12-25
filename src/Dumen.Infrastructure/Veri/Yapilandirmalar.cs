@@ -33,6 +33,17 @@ internal sealed class OturumAnahtariYapilandirma : IEntityTypeConfiguration<Otur
     }
 }
 
+internal sealed class SifreSifirlamaKoduYapilandirma : IEntityTypeConfiguration<SifreSifirlamaKodu>
+{
+    public void Configure(EntityTypeBuilder<SifreSifirlamaKodu> b)
+    {
+        b.Property(x => x.Ozet).HasMaxLength(500).IsRequired();
+        b.Property(x => x.SatirSurumu).IsRowVersion();
+        b.HasOne(x => x.Kullanici).WithMany().HasForeignKey(x => x.KullaniciId);
+        b.HasQueryFilter(x => !x.Kullanici.SilindiMi);
+    }
+}
+
 internal sealed class EkipYapilandirma : IEntityTypeConfiguration<Ekip>
 {
     public void Configure(EntityTypeBuilder<Ekip> b)

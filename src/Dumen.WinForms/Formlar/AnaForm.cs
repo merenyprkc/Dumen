@@ -110,7 +110,7 @@ public partial class AnaForm : XtraForm
         if (IsDisposed) return;
         _asistanDurumu.Goster(d);
         _asistanDurumu.Visible = !d.Hazir;
-        aiChat.Visible = d.Hazir;
+        aiChat.Visible = aiChat.Enabled = d.Hazir;
     }
 
     /// <summary>Asistan panelindeki yazılar Türkçe; altta tasarımdaki hızlı öneri düğmeleri.</summary>

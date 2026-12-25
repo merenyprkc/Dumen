@@ -18,6 +18,26 @@ public sealed class AnahtarGecersizException(Exception ic) : Exception("Gemini a
 public sealed class AsistanKullanilamiyorException(string mesaj, Exception ic) : Exception(mesaj, ic);
 
 /// <summary>
+/// Yapay zekaya ulaşılamadığında hata fırlatılmaz, cevabın içinde taşınır. Fırlatılan hata Visual Studio'da
+/// uygulamayı durdurur (Microsoft'un araç çağırma katmanından geçerken "işlenmemiş" sayılır); böylece hiç durmaz.
+/// </summary>
+public static class AsistanHatasi
+{
+    private const string Anahtar = "dumen.istisna";
+
+    public static ErrorContent Icerik(Exception ex) => new(ex.Message) { AdditionalProperties = new() { [Anahtar] = ex } };
+
+    public static ChatResponseUpdate Parca(Exception ex) => new() { Role = ChatRole.Assistant, Contents = [Icerik(ex)] };
+
+    /// <summary>Bu içeriklerde taşınan hata; yoksa null.</summary>
+    public static Exception? Bul(IEnumerable<AIContent> icerik) =>
+        icerik.OfType<ErrorContent>().Select(e => e.AdditionalProperties?.GetValueOrDefault(Anahtar) as Exception)
+            .FirstOrDefault(e => e is not null);
+
+    public static Exception? Bul(ChatResponse cevap) => Bul(cevap.Messages.SelectMany(m => m.Contents));
+}
+
+/// <summary>
 /// İsteği kullanıcının seçtiği sağlayıcıya gönderir. Gemini'de bir modelin ücretsiz sınırı dolarsa sıradaki modele,
 /// hiçbiri olmazsa bu bilgisayardaki Ollama'ya geçer. Ollama seçiliyse internete hiçbir şey gönderilmez.
 /// </summary>
@@ -54,12 +74,14 @@ public sealed class YonlendirenIstemci(
             }
             catch (Exception ex) when (!ct.IsCancellationRequested)
             {
-                SiradakineGec(aday, ex);
+                if (SiradakineGec(aday, ex) is { } anahtar) return HataCevabi(anahtar);
                 ilk ??= ex;
             }
         }
-        throw Sonuc(ayar, ilk!);
+        return HataCevabi(Sonuc(ayar, ilk!));
     }
+
+    private static ChatResponse HataCevabi(Exception ex) => new(new ChatMessage(ChatRole.Assistant, [AsistanHatasi.Icerik(ex)]));
 
     public async IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
         IEnumerable<ChatMessage> mesajlar, ChatOptions? secenekler = null,
@@ -80,7 +102,7 @@ public sealed class YonlendirenIstemci(
             }
             catch (Exception ex) when (!ct.IsCancellationRequested)
             {
-                SiradakineGec(aday, ex);
+                if (SiradakineGec(aday, ex) is { } anahtar) { ilk = anahtar; break; }
                 ilk ??= ex;
                 continue;
             }
@@ -89,11 +111,14 @@ public sealed class YonlendirenIstemci(
             while (var_)
             {
                 yield return akis.Current;
-                var_ = await akis.MoveNextAsync();
+                Exception? koptu = null;
+                try { var_ = await akis.MoveNextAsync(); }
+                catch (Exception ex) when (!ct.IsCancellationRequested) { koptu = ex; var_ = false; }
+                if (koptu is not null) yield return AsistanHatasi.Parca(koptu); // cevabın ortasında bağlantı koptu
             }
             yield break;
         }
-        throw Sonuc(ayar, ilk!);
+        yield return AsistanHatasi.Parca(ilk is AnahtarGecersizException ? ilk : Sonuc(ayar, ilk!));
     }
 
     private (List<Aday> Adaylar, AsistanAyari Ayar) Adaylar(ChatOptions? secenekler)
@@ -142,20 +167,22 @@ public sealed class YonlendirenIstemci(
         return s;
     }
 
-    private void SiradakineGec(Aday aday, Exception ex)
+    /// <summary>Anahtar geçersizse yedeğe geçilmez, o hata döner; değilse null.</summary>
+    private AnahtarGecersizException? SiradakineGec(Aday aday, Exception ex)
     {
-        if (aday.Yerel) return;
+        if (aday.Yerel) return null;
         if (ex is ApiException api)
         {
             var kod = api.StatusCode;
             if (kod is 401 or 403 || (kod == 400 && ex.Message.Contains("API key", StringComparison.OrdinalIgnoreCase)))
-                throw new AnahtarGecersizException(ex);
+                return new AnahtarGecersizException(ex);
             if (kod == 429)
                 _bekleyen[aday.Ad] = GunlukSinirMi(ex.Message) ? SiradakiSifirlanma() : DateTimeOffset.UtcNow.AddMinutes(1);
             else if (kod == 404)
                 _bekleyen[aday.Ad] = DateTimeOffset.UtcNow.AddDays(1); // model kaldırılmış
         }
         log?.LogWarning(ex, "{Model} cevap veremedi, sıradaki deneniyor", aday.Ad);
+        return null;
     }
 
     private static bool GunlukSinirMi(string mesaj) =>

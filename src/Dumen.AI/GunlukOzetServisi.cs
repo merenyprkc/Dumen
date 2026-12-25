@@ -40,6 +40,12 @@ public sealed class GunlukOzetServisi(
                 new ChatMessage(ChatRole.User, veri),
             ], new ChatOptions { Temperature = 0.2f, MaxOutputTokens = 300, AdditionalProperties = new() { [YonlendirenIstemci.HafifIs] = true } }, sure.Token);
 
+            if (AsistanHatasi.Bul(cevap) is { } hata)
+            {
+                log?.LogWarning(hata, "Günlük özet yapay zekadan alınamadı, kural tabanlı özet kullanılıyor");
+                durum?.Koptu(hata);
+                return yedek;
+            }
             var metin = cevap.Text?.Trim();
             if (string.IsNullOrWhiteSpace(metin)) return yedek;
             _son = (veri, metin);

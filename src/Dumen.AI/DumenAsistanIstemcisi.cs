@@ -26,6 +26,14 @@ public sealed class DumenAsistanIstemcisi(
         IEnumerable<ChatMessage> mesajlar, ChatOptions? secenekler = null,
         [EnumeratorCancellation] CancellationToken ct = default)
     {
+        // Asistan kullanılamıyorsa yapay zekaya hiç gidilmez. Bu arada Ollama açıldıysa ya da anahtar düzeldiyse
+        // yeniden denetlenip devam edilir.
+        if (durum?.Son is { Hazir: false } && await durum.DenetleAsync(ct) is { Hazir: false } kapali)
+        {
+            yield return new ChatResponseUpdate(ChatRole.Assistant, $"{kapali.Baslik}. {kapali.Aciklama}");
+            yield break;
+        }
+
         IAsyncEnumerator<ChatResponseUpdate>? e = null;
         try
         {
@@ -37,7 +45,17 @@ public sealed class DumenAsistanIstemcisi(
                 {
                     // Hata, akış kurulurken de ilk okumada da fırlayabilir; ikisi de burada yakalanır
                     e ??= DenetleAsync(await HazirlaAsync(mesajlar, ct), Secenekler(secenekler), ct).GetAsyncEnumerator(ct);
-                    if (await e.MoveNextAsync()) parca = e.Current;
+                    if (await e.MoveNextAsync())
+                    {
+                        parca = e.Current;
+                        // Bağlantı hatası fırlatılmadan cevabın içinde gelir
+                        if (AsistanHatasi.Bul(parca.Contents) is { } hata)
+                        {
+                            durum?.Koptu(hata);
+                            parca = new ChatResponseUpdate(ChatRole.Assistant, HataMesaji(hata));
+                            bitti = true;
+                        }
+                    }
                     else
                     {
                         bitti = true;

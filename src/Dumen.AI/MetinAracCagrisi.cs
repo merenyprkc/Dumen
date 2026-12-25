@@ -14,8 +14,14 @@ internal sealed class MetinAracCagrisi(IChatClient ic) : DelegatingChatClient(ic
     private const string Anlasilmadi = "İsteğini tam anlayamadım, hiçbir değişiklik yapmadım. Tek cümlede yeniden yazar mısın?";
 
     public override async Task<ChatResponse> GetResponseAsync(
-        IEnumerable<ChatMessage> mesajlar, ChatOptions? secenekler = null, CancellationToken ct = default) =>
-        await GetStreamingResponseAsync(mesajlar, secenekler, ct).ToChatResponseAsync(ct);
+        IEnumerable<ChatMessage> mesajlar, ChatOptions? secenekler = null, CancellationToken ct = default)
+    {
+        // Parçalar burada toplanır: bağlantı hatası Microsoft'un kodundan geçmeden çağırana ulaşır,
+        // Visual Studio da onu "işlenmemiş hata" sayıp durmaz
+        var parcalar = new List<ChatResponseUpdate>();
+        await foreach (var p in GetStreamingResponseAsync(mesajlar, secenekler, ct)) parcalar.Add(p);
+        return parcalar.ToChatResponse();
+    }
 
     public override async IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
         IEnumerable<ChatMessage> mesajlar, ChatOptions? secenekler = null, [EnumeratorCancellation] CancellationToken ct = default)

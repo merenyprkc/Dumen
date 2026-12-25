@@ -206,15 +206,67 @@ public class AsistanTestleri
     public async Task Ollama_seciliyken_internete_istek_gitmez()
     {
         var (y, iz) = Yonlendir(AiSaglayiciTuru.Ollama, "k", new() { ["yerel"] = new HttpRequestException("refused") });
-        await Should.ThrowAsync<HttpRequestException>(() => y.GetResponseAsync(Selam));
+        AsistanHatasi.Bul(await y.GetResponseAsync(Selam)).ShouldBeOfType<HttpRequestException>();
         iz.ShouldBe(["yerel"]);
+    }
+
+    /// <summary>Panelin gördüğü zincir: araç çağırma katmanı ve asistan. Hata hiçbir katmandan fırlamamalı.</summary>
+    private static async Task<(string Metin, AsistanDurumu Durum)> PaneldenSor(YonlendirenIstemci y, AiSaglayiciTuru saglayici, string? anahtar)
+    {
+        var t = await TestOrtami.HazirlaAsync();
+        var depo = new Depo(saglayici, anahtar);
+        var durum = new AsistanDurumu(depo, new AsistanBaglantisi(Options.Create(new AiAyarlari())));
+        var zincir = new ChatClientBuilder(y).UseFunctionInvocation().Build();
+        var asistan = new DumenAsistanIstemcisi(zincir, new AsistanAraclari(t.Projeler, t.Gorevler, t.Detay, t.Ekip, t.Oturum, null!),
+            new AsistanBaglami(t.Projeler, t.Gorevler, t.Ekip, t.Oturum), depo, Options.Create(new AiAyarlari()), null, durum);
+        var metin = "";
+        await foreach (var p in asistan.GetStreamingResponseAsync(Selam)) metin += p.Text;
+        return (metin, durum);
+    }
+
+    [Fact]
+    public async Task Ollama_kapaliyken_yazinca_hata_firlamaz_panel_uyariya_doner()
+    {
+        var (y, _) = Yonlendir(AiSaglayiciTuru.Ollama, null, new() { ["yerel"] = new HttpRequestException("reddedildi", new System.Net.Sockets.SocketException(10061)) });
+        var (metin, durum) = await PaneldenSor(y, AiSaglayiciTuru.Ollama, null);
+        metin.ShouldContain("Ollama");
+        durum.Son!.Hazir.ShouldBeFalse();
+        durum.Son.Baslik.ShouldBe("Ollama açık değil");
+    }
+
+    [Fact]
+    public async Task Yanlis_anahtarla_yazinca_hata_firlamaz_panel_uyariya_doner()
+    {
+        var (y, iz) = Yonlendir(AiSaglayiciTuru.Gemini, "k", new() { ["g1"] = new ClientError("API key not valid. Please pass a valid API key.", 400, "INVALID_ARGUMENT") });
+        var (metin, durum) = await PaneldenSor(y, AiSaglayiciTuru.Gemini, "k");
+        metin.ShouldContain("anahtar");
+        durum.Son!.Baslik.ShouldBe("Gemini anahtarı kabul edilmedi");
+        iz.ShouldBe(["g1"]);
+    }
+
+    [Fact]
+    public async Task Asistan_kullanilamiyorken_yazilan_mesaj_yapay_zekaya_gitmez()
+    {
+        var (y, iz) = Yonlendir(AiSaglayiciTuru.Ollama, null, []);
+        var t = await TestOrtami.HazirlaAsync();
+        var depo = new Depo(AiSaglayiciTuru.Ollama, null);
+        // Ollama'nın adresi kapalı bir bağlantı noktası: denetim "açık değil" der
+        var durum = new AsistanDurumu(depo, new AsistanBaglantisi(Options.Create(new AiAyarlari { Endpoint = "http://127.0.0.1:1" })));
+        (await durum.DenetleAsync()).Hazir.ShouldBeFalse();
+        var asistan = new DumenAsistanIstemcisi(new ChatClientBuilder(y).UseFunctionInvocation().Build(),
+            new AsistanAraclari(t.Projeler, t.Gorevler, t.Detay, t.Ekip, t.Oturum, null!),
+            new AsistanBaglami(t.Projeler, t.Gorevler, t.Ekip, t.Oturum), depo, Options.Create(new AiAyarlari()), null, durum);
+        var metin = "";
+        await foreach (var p in asistan.GetStreamingResponseAsync(Selam)) metin += p.Text;
+        metin.ShouldStartWith("Ollama açık değil.");
+        iz.ShouldBeEmpty();
     }
 
     [Fact]
     public async Task Gecersiz_anahtar_yedege_gecmeden_bildirilir()
     {
         var (y, iz) = Yonlendir(AiSaglayiciTuru.Gemini, "k", new() { ["g1"] = new ClientError("API key not valid. Please pass a valid API key.", 400, "INVALID_ARGUMENT") });
-        await Should.ThrowAsync<AnahtarGecersizException>(() => y.GetResponseAsync(Selam));
+        AsistanHatasi.Bul(await y.GetResponseAsync(Selam)).ShouldBeOfType<AnahtarGecersizException>();
         iz.ShouldBe(["g1"]);
     }
 
@@ -222,7 +274,7 @@ public class AsistanTestleri
     public async Task Anahtar_yoksa_ve_yerel_model_kapaliysa_ayarlara_yonlendirir()
     {
         var (y, _) = Yonlendir(AiSaglayiciTuru.Gemini, null, new() { ["yerel"] = new HttpRequestException("refused") });
-        (await Should.ThrowAsync<AsistanKullanilamiyorException>(() => y.GetResponseAsync(Selam))).Message.ShouldContain("Ayarlar");
+        AsistanHatasi.Bul(await y.GetResponseAsync(Selam)).ShouldBeOfType<AsistanKullanilamiyorException>().Message.ShouldContain("Ayarlar");
     }
 
     [Fact]

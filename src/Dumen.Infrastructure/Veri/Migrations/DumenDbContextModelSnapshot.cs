@@ -22,150 +22,6 @@ namespace Dumen.Infrastructure.Veri.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("Dumen.Domain.Varliklar.AiIstekKaydi", b =>
-                {
-                    b.Property<long>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bigint");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
-
-                    b.Property<bool>("Basarili")
-                        .HasColumnType("boolean");
-
-                    b.Property<int?>("CiktiToken")
-                        .HasColumnType("integer");
-
-                    b.Property<int?>("GirdiToken")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("Hata")
-                        .HasColumnType("text");
-
-                    b.Property<int?>("KullaniciId")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("Model")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
-
-                    b.Property<string>("Ozellik")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
-
-                    b.Property<int>("SureMs")
-                        .HasColumnType("integer");
-
-                    b.Property<DateTime>("Tarih")
-                        .HasColumnType("timestamp without time zone");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("KullaniciId", "Tarih");
-
-                    b.ToTable("AiIstekKayitlari");
-                });
-
-            modelBuilder.Entity("Dumen.Domain.Varliklar.AiKota", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<int?>("EkipId")
-                        .HasColumnType("integer");
-
-                    b.Property<DateTime?>("GuncellemeTarihi")
-                        .HasColumnType("timestamp without time zone");
-
-                    b.Property<int?>("GuncelleyenId")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("GunlukIstekLimiti")
-                        .HasColumnType("integer");
-
-                    b.Property<int?>("GunlukTokenLimiti")
-                        .HasColumnType("integer");
-
-                    b.Property<int?>("KullaniciId")
-                        .HasColumnType("integer");
-
-                    b.Property<int?>("OlusturanId")
-                        .HasColumnType("integer");
-
-                    b.Property<DateTime>("OlusturmaTarihi")
-                        .HasColumnType("timestamp without time zone");
-
-                    b.Property<uint>("SatirSurumu")
-                        .IsConcurrencyToken()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("xid")
-                        .HasColumnName("xmin");
-
-                    b.Property<bool>("SilindiMi")
-                        .HasColumnType("boolean");
-
-                    b.HasKey("Id");
-
-                    b.ToTable("AiKotalari");
-                });
-
-            modelBuilder.Entity("Dumen.Domain.Varliklar.AiOneri", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<int>("Durum")
-                        .HasColumnType("integer");
-
-                    b.Property<DateTime?>("GuncellemeTarihi")
-                        .HasColumnType("timestamp without time zone");
-
-                    b.Property<int?>("GuncelleyenId")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("IliskiliId")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("IliskiliTur")
-                        .HasColumnType("integer");
-
-                    b.Property<int?>("OlusturanId")
-                        .HasColumnType("integer");
-
-                    b.Property<DateTime>("OlusturmaTarihi")
-                        .HasColumnType("timestamp without time zone");
-
-                    b.Property<string>("OnerilenIcerikJson")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<uint>("SatirSurumu")
-                        .IsConcurrencyToken()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("xid")
-                        .HasColumnName("xmin");
-
-                    b.Property<bool>("SilindiMi")
-                        .HasColumnType("boolean");
-
-                    b.Property<string>("Tur")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)");
-
-                    b.HasKey("Id");
-
-                    b.ToTable("AiOnerileri");
-                });
-
             modelBuilder.Entity("Dumen.Domain.Varliklar.AiPromptSablonu", b =>
                 {
                     b.Property<int>("Id")
@@ -318,65 +174,6 @@ namespace Dumen.Infrastructure.Veri.Migrations
                     b.HasIndex("EkipId");
 
                     b.ToTable("AltEkipler");
-                });
-
-            modelBuilder.Entity("Dumen.Domain.Varliklar.Bildirim", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<string>("Baslik")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
-
-                    b.Property<DateTime?>("GuncellemeTarihi")
-                        .HasColumnType("timestamp without time zone");
-
-                    b.Property<int?>("GuncelleyenId")
-                        .HasColumnType("integer");
-
-                    b.Property<int?>("IliskiliId")
-                        .HasColumnType("integer");
-
-                    b.Property<int?>("IliskiliTur")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("KullaniciId")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("Mesaj")
-                        .HasColumnType("text");
-
-                    b.Property<bool>("OkunduMu")
-                        .HasColumnType("boolean");
-
-                    b.Property<int?>("OlusturanId")
-                        .HasColumnType("integer");
-
-                    b.Property<DateTime>("OlusturmaTarihi")
-                        .HasColumnType("timestamp without time zone");
-
-                    b.Property<uint>("SatirSurumu")
-                        .IsConcurrencyToken()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("xid")
-                        .HasColumnName("xmin");
-
-                    b.Property<bool>("SilindiMi")
-                        .HasColumnType("boolean");
-
-                    b.Property<int>("Tur")
-                        .HasColumnType("integer");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("KullaniciId", "OkunduMu");
-
-                    b.ToTable("Bildirimler");
                 });
 
             modelBuilder.Entity("Dumen.Domain.Varliklar.Ek", b =>
@@ -723,56 +520,6 @@ namespace Dumen.Infrastructure.Veri.Migrations
                     b.ToTable("Gorevler");
                 });
 
-            modelBuilder.Entity("Dumen.Domain.Varliklar.GorevBagimliligi", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<int>("GecikmeGun")
-                        .HasColumnType("integer");
-
-                    b.Property<DateTime?>("GuncellemeTarihi")
-                        .HasColumnType("timestamp without time zone");
-
-                    b.Property<int?>("GuncelleyenId")
-                        .HasColumnType("integer");
-
-                    b.Property<int?>("OlusturanId")
-                        .HasColumnType("integer");
-
-                    b.Property<DateTime>("OlusturmaTarihi")
-                        .HasColumnType("timestamp without time zone");
-
-                    b.Property<int>("OncekiGorevId")
-                        .HasColumnType("integer");
-
-                    b.Property<uint>("SatirSurumu")
-                        .IsConcurrencyToken()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("xid")
-                        .HasColumnName("xmin");
-
-                    b.Property<bool>("SilindiMi")
-                        .HasColumnType("boolean");
-
-                    b.Property<int>("SonrakiGorevId")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("Tur")
-                        .HasColumnType("integer");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("OncekiGorevId");
-
-                    b.HasIndex("SonrakiGorevId");
-
-                    b.ToTable("GorevBagimliliklari");
-                });
-
             modelBuilder.Entity("Dumen.Domain.Varliklar.IsAkisiDurumu", b =>
                 {
                     b.Property<int>("Id")
@@ -1045,103 +792,6 @@ namespace Dumen.Infrastructure.Veri.Migrations
                         .IsUnique();
 
                     b.ToTable("OturumAnahtarlari");
-                });
-
-            modelBuilder.Entity("Dumen.Domain.Varliklar.OzelAlan", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<string>("Ad")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
-
-                    b.Property<DateTime?>("GuncellemeTarihi")
-                        .HasColumnType("timestamp without time zone");
-
-                    b.Property<int?>("GuncelleyenId")
-                        .HasColumnType("integer");
-
-                    b.Property<int?>("OlusturanId")
-                        .HasColumnType("integer");
-
-                    b.Property<DateTime>("OlusturmaTarihi")
-                        .HasColumnType("timestamp without time zone");
-
-                    b.Property<int>("ProjeId")
-                        .HasColumnType("integer");
-
-                    b.Property<uint>("SatirSurumu")
-                        .IsConcurrencyToken()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("xid")
-                        .HasColumnName("xmin");
-
-                    b.Property<string>("Secenekler")
-                        .HasColumnType("text");
-
-                    b.Property<bool>("SilindiMi")
-                        .HasColumnType("boolean");
-
-                    b.Property<int>("Tur")
-                        .HasColumnType("integer");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("ProjeId");
-
-                    b.ToTable("OzelAlanlar");
-                });
-
-            modelBuilder.Entity("Dumen.Domain.Varliklar.OzelAlanDegeri", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<string>("Deger")
-                        .HasColumnType("text");
-
-                    b.Property<int>("GorevId")
-                        .HasColumnType("integer");
-
-                    b.Property<DateTime?>("GuncellemeTarihi")
-                        .HasColumnType("timestamp without time zone");
-
-                    b.Property<int?>("GuncelleyenId")
-                        .HasColumnType("integer");
-
-                    b.Property<int?>("OlusturanId")
-                        .HasColumnType("integer");
-
-                    b.Property<DateTime>("OlusturmaTarihi")
-                        .HasColumnType("timestamp without time zone");
-
-                    b.Property<int>("OzelAlanId")
-                        .HasColumnType("integer");
-
-                    b.Property<uint>("SatirSurumu")
-                        .IsConcurrencyToken()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("xid")
-                        .HasColumnName("xmin");
-
-                    b.Property<bool>("SilindiMi")
-                        .HasColumnType("boolean");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("GorevId");
-
-                    b.HasIndex("OzelAlanId");
-
-                    b.ToTable("OzelAlanDegerleri");
                 });
 
             modelBuilder.Entity("Dumen.Domain.Varliklar.Portfoy", b =>
@@ -1521,66 +1171,6 @@ namespace Dumen.Infrastructure.Veri.Migrations
                     b.ToTable("Yorumlar");
                 });
 
-            modelBuilder.Entity("Dumen.Domain.Varliklar.ZamanKaydi", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<string>("Aciklama")
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)");
-
-                    b.Property<DateTime>("Baslangic")
-                        .HasColumnType("timestamp without time zone");
-
-                    b.Property<DateTime?>("Bitis")
-                        .HasColumnType("timestamp without time zone");
-
-                    b.Property<bool>("FaturalandirilabilirMi")
-                        .HasColumnType("boolean");
-
-                    b.Property<int>("GorevId")
-                        .HasColumnType("integer");
-
-                    b.Property<DateTime?>("GuncellemeTarihi")
-                        .HasColumnType("timestamp without time zone");
-
-                    b.Property<int?>("GuncelleyenId")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("KullaniciId")
-                        .HasColumnType("integer");
-
-                    b.Property<int?>("OlusturanId")
-                        .HasColumnType("integer");
-
-                    b.Property<DateTime>("OlusturmaTarihi")
-                        .HasColumnType("timestamp without time zone");
-
-                    b.Property<uint>("SatirSurumu")
-                        .IsConcurrencyToken()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("xid")
-                        .HasColumnName("xmin");
-
-                    b.Property<bool>("SilindiMi")
-                        .HasColumnType("boolean");
-
-                    b.Property<int>("SureDakika")
-                        .HasColumnType("integer");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("GorevId");
-
-                    b.HasIndex("KullaniciId");
-
-                    b.ToTable("ZamanKayitlari");
-                });
-
             modelBuilder.Entity("GorevEtiket", b =>
                 {
                     b.Property<int>("EtiketlerId")
@@ -1620,17 +1210,6 @@ namespace Dumen.Infrastructure.Veri.Migrations
                         .IsRequired();
 
                     b.Navigation("Ekip");
-                });
-
-            modelBuilder.Entity("Dumen.Domain.Varliklar.Bildirim", b =>
-                {
-                    b.HasOne("Dumen.Domain.Varliklar.Kullanici", "Kullanici")
-                        .WithMany()
-                        .HasForeignKey("KullaniciId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.Navigation("Kullanici");
                 });
 
             modelBuilder.Entity("Dumen.Domain.Varliklar.EkipUyeligi", b =>
@@ -1707,25 +1286,6 @@ namespace Dumen.Infrastructure.Veri.Migrations
                     b.Navigation("UstGorev");
                 });
 
-            modelBuilder.Entity("Dumen.Domain.Varliklar.GorevBagimliligi", b =>
-                {
-                    b.HasOne("Dumen.Domain.Varliklar.Gorev", "OncekiGorev")
-                        .WithMany()
-                        .HasForeignKey("OncekiGorevId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("Dumen.Domain.Varliklar.Gorev", "SonrakiGorev")
-                        .WithMany()
-                        .HasForeignKey("SonrakiGorevId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.Navigation("OncekiGorev");
-
-                    b.Navigation("SonrakiGorev");
-                });
-
             modelBuilder.Entity("Dumen.Domain.Varliklar.IsAkisiDurumu", b =>
                 {
                     b.HasOne("Dumen.Domain.Varliklar.Proje", "Proje")
@@ -1768,36 +1328,6 @@ namespace Dumen.Infrastructure.Veri.Migrations
                         .IsRequired();
 
                     b.Navigation("Kullanici");
-                });
-
-            modelBuilder.Entity("Dumen.Domain.Varliklar.OzelAlan", b =>
-                {
-                    b.HasOne("Dumen.Domain.Varliklar.Proje", "Proje")
-                        .WithMany()
-                        .HasForeignKey("ProjeId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.Navigation("Proje");
-                });
-
-            modelBuilder.Entity("Dumen.Domain.Varliklar.OzelAlanDegeri", b =>
-                {
-                    b.HasOne("Dumen.Domain.Varliklar.Gorev", "Gorev")
-                        .WithMany()
-                        .HasForeignKey("GorevId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("Dumen.Domain.Varliklar.OzelAlan", "OzelAlan")
-                        .WithMany()
-                        .HasForeignKey("OzelAlanId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.Navigation("Gorev");
-
-                    b.Navigation("OzelAlan");
                 });
 
             modelBuilder.Entity("Dumen.Domain.Varliklar.Portfoy", b =>
@@ -1899,25 +1429,6 @@ namespace Dumen.Infrastructure.Veri.Migrations
                     b.Navigation("Kullanici");
                 });
 
-            modelBuilder.Entity("Dumen.Domain.Varliklar.ZamanKaydi", b =>
-                {
-                    b.HasOne("Dumen.Domain.Varliklar.Gorev", "Gorev")
-                        .WithMany("ZamanKayitlari")
-                        .HasForeignKey("GorevId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("Dumen.Domain.Varliklar.Kullanici", "Kullanici")
-                        .WithMany()
-                        .HasForeignKey("KullaniciId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.Navigation("Gorev");
-
-                    b.Navigation("Kullanici");
-                });
-
             modelBuilder.Entity("GorevEtiket", b =>
                 {
                     b.HasOne("Dumen.Domain.Varliklar.Etiket", null)
@@ -1969,8 +1480,6 @@ namespace Dumen.Infrastructure.Veri.Migrations
                     b.Navigation("KontrolListesi");
 
                     b.Navigation("Yorumlar");
-
-                    b.Navigation("ZamanKayitlari");
                 });
 
             modelBuilder.Entity("Dumen.Domain.Varliklar.Kullanici", b =>

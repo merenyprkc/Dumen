@@ -34,21 +34,13 @@ public class DumenDbContext(DbContextOptions<DumenDbContext> options, IOturum? o
     public DbSet<IsAkisiDurumu> IsAkisiDurumlari => Set<IsAkisiDurumu>();
     public DbSet<Kilometretasi> Kilometretaslari => Set<Kilometretasi>();
     public DbSet<Gorev> Gorevler => Set<Gorev>();
-    public DbSet<GorevBagimliligi> GorevBagimliliklari => Set<GorevBagimliligi>();
     public DbSet<KontrolListesiMaddesi> KontrolListesiMaddeleri => Set<KontrolListesiMaddesi>();
     public DbSet<Etiket> Etiketler => Set<Etiket>();
     public DbSet<Yorum> Yorumlar => Set<Yorum>();
     public DbSet<Ek> Ekler => Set<Ek>();
-    public DbSet<ZamanKaydi> ZamanKayitlari => Set<ZamanKaydi>();
-    public DbSet<OzelAlan> OzelAlanlar => Set<OzelAlan>();
-    public DbSet<OzelAlanDegeri> OzelAlanDegerleri => Set<OzelAlanDegeri>();
-    public DbSet<Bildirim> Bildirimler => Set<Bildirim>();
     public DbSet<EtkinlikKaydi> EtkinlikKayitlari => Set<EtkinlikKaydi>();
     public DbSet<AiSaglayici> AiSaglayicilar => Set<AiSaglayici>();
     public DbSet<AiPromptSablonu> AiPromptSablonlari => Set<AiPromptSablonu>();
-    public DbSet<AiIstekKaydi> AiIstekKayitlari => Set<AiIstekKaydi>();
-    public DbSet<AiKota> AiKotalari => Set<AiKota>();
-    public DbSet<AiOneri> AiOnerileri => Set<AiOneri>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder c)
     {

@@ -169,15 +169,6 @@ internal sealed class GorevYapilandirma : IEntityTypeConfiguration<Gorev>
     }
 }
 
-internal sealed class GorevBagimliligiYapilandirma : IEntityTypeConfiguration<GorevBagimliligi>
-{
-    public void Configure(EntityTypeBuilder<GorevBagimliligi> b)
-    {
-        b.HasOne(x => x.OncekiGorev).WithMany().HasForeignKey(x => x.OncekiGorevId);
-        b.HasOne(x => x.SonrakiGorev).WithMany().HasForeignKey(x => x.SonrakiGorevId);
-    }
-}
-
 internal sealed class KontrolListesiMaddesiYapilandirma : IEntityTypeConfiguration<KontrolListesiMaddesi>
 {
     public void Configure(EntityTypeBuilder<KontrolListesiMaddesi> b)
@@ -217,44 +208,6 @@ internal sealed class EkYapilandirma : IEntityTypeConfiguration<Ek>
     }
 }
 
-internal sealed class ZamanKaydiYapilandirma : IEntityTypeConfiguration<ZamanKaydi>
-{
-    public void Configure(EntityTypeBuilder<ZamanKaydi> b)
-    {
-        b.Property(x => x.Aciklama).HasMaxLength(500);
-        b.HasOne(x => x.Gorev).WithMany(x => x.ZamanKayitlari).HasForeignKey(x => x.GorevId);
-        b.HasOne(x => x.Kullanici).WithMany().HasForeignKey(x => x.KullaniciId);
-    }
-}
-
-internal sealed class OzelAlanYapilandirma : IEntityTypeConfiguration<OzelAlan>
-{
-    public void Configure(EntityTypeBuilder<OzelAlan> b)
-    {
-        b.Property(x => x.Ad).HasMaxLength(100).IsRequired();
-        b.HasOne(x => x.Proje).WithMany().HasForeignKey(x => x.ProjeId);
-    }
-}
-
-internal sealed class OzelAlanDegeriYapilandirma : IEntityTypeConfiguration<OzelAlanDegeri>
-{
-    public void Configure(EntityTypeBuilder<OzelAlanDegeri> b)
-    {
-        b.HasOne(x => x.OzelAlan).WithMany().HasForeignKey(x => x.OzelAlanId);
-        b.HasOne(x => x.Gorev).WithMany().HasForeignKey(x => x.GorevId);
-    }
-}
-
-internal sealed class BildirimYapilandirma : IEntityTypeConfiguration<Bildirim>
-{
-    public void Configure(EntityTypeBuilder<Bildirim> b)
-    {
-        b.Property(x => x.Baslik).HasMaxLength(200).IsRequired();
-        b.HasOne(x => x.Kullanici).WithMany().HasForeignKey(x => x.KullaniciId);
-        b.HasIndex(x => new { x.KullaniciId, x.OkunduMu });
-    }
-}
-
 internal sealed class EtkinlikKaydiYapilandirma : IEntityTypeConfiguration<EtkinlikKaydi>
 {
     public void Configure(EntityTypeBuilder<EtkinlikKaydi> b)
@@ -282,24 +235,5 @@ internal sealed class AiPromptSablonuYapilandirma : IEntityTypeConfiguration<AiP
     {
         b.Property(x => x.Kod).HasMaxLength(100).IsRequired();
         b.HasIndex(x => new { x.Kod, x.Surum }).IsUnique();
-    }
-}
-
-internal sealed class AiIstekKaydiYapilandirma : IEntityTypeConfiguration<AiIstekKaydi>
-{
-    public void Configure(EntityTypeBuilder<AiIstekKaydi> b)
-    {
-        b.Property(x => x.Ozellik).HasMaxLength(100).IsRequired();
-        b.Property(x => x.Model).HasMaxLength(200).IsRequired();
-        b.HasIndex(x => new { x.KullaniciId, x.Tarih });
-    }
-}
-
-internal sealed class AiOneriYapilandirma : IEntityTypeConfiguration<AiOneri>
-{
-    public void Configure(EntityTypeBuilder<AiOneri> b)
-    {
-        b.Property(x => x.Tur).HasMaxLength(50).IsRequired();
-        b.Property(x => x.OnerilenIcerikJson).IsRequired();
     }
 }

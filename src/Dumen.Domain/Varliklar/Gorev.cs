@@ -29,17 +29,6 @@ public class Gorev : VarlikTabani
     public ICollection<KontrolListesiMaddesi> KontrolListesi { get; set; } = [];
     public ICollection<Etiket> Etiketler { get; set; } = [];
     public ICollection<Yorum> Yorumlar { get; set; } = [];
-    public ICollection<ZamanKaydi> ZamanKayitlari { get; set; } = [];
-}
-
-public class GorevBagimliligi : VarlikTabani
-{
-    public int OncekiGorevId { get; set; }
-    public Gorev OncekiGorev { get; set; } = null!;
-    public int SonrakiGorevId { get; set; }
-    public Gorev SonrakiGorev { get; set; } = null!;
-    public BagimlilikTuru Tur { get; set; } = BagimlilikTuru.BitisBaslangic;
-    public int GecikmeGun { get; set; }
 }
 
 public class KontrolListesiMaddesi : VarlikTabani
@@ -77,37 +66,4 @@ public class Ek : VarlikTabani
     public string DosyaAdi { get; set; } = "";
     public long Boyut { get; set; }
     public string DepolamaYolu { get; set; } = "";
-}
-
-public class ZamanKaydi : VarlikTabani
-{
-    public int GorevId { get; set; }
-    public Gorev Gorev { get; set; } = null!;
-    public int KullaniciId { get; set; }
-    public Kullanici Kullanici { get; set; } = null!;
-    public DateTime Baslangic { get; set; }
-    public DateTime? Bitis { get; set; }
-    /// <summary>Dakika cinsinden süre.</summary>
-    public int SureDakika { get; set; }
-    public string? Aciklama { get; set; }
-    public bool FaturalandirilabilirMi { get; set; }
-}
-
-public class OzelAlan : VarlikTabani
-{
-    public int ProjeId { get; set; }
-    public Proje Proje { get; set; } = null!;
-    public string Ad { get; set; } = "";
-    public OzelAlanTuru Tur { get; set; }
-    /// <summary>Seçim türü için virgülle ayrılmış seçenekler.</summary>
-    public string? Secenekler { get; set; }
-}
-
-public class OzelAlanDegeri : VarlikTabani
-{
-    public int OzelAlanId { get; set; }
-    public OzelAlan OzelAlan { get; set; } = null!;
-    public int GorevId { get; set; }
-    public Gorev Gorev { get; set; } = null!;
-    public string? Deger { get; set; }
 }

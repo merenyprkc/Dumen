@@ -197,7 +197,7 @@ public sealed class GorevDetayServisi(IDbContextFactory<DumenDbContext> fabrika,
     public async Task GeriYukleAsync(int gorevId, CancellationToken ct = default)
     {
         await using var db = await fabrika.CreateDbContextAsync(ct);
-        var gorev = await db.Gorevler.IgnoreQueryFilters().SingleAsync(g => g.Id == gorevId && g.Proje.EkipId == oturum.EkipId, ct);
+        var gorev = await db.Gorevler.IgnoreQueryFilters().SingleAsync(g => g.Id == gorevId && g.Proje.EkipId == oturum.EkipId && !g.Proje.SilindiMi, ct);
         if (gorev.OlusturanId != oturum.KullaniciId || !oturum.YetkisiVarMi(Yetkiler.GorevDuzenle))
             oturum.GorevYetkisiGerekli(Yetkiler.GorevSil, gorev.AtananId);
         gorev.SilindiMi = false;

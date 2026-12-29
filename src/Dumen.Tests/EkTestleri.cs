@@ -6,6 +6,7 @@ using Dumen.Domain;
 using Dumen.Infrastructure.Dosyalar;
 using Dumen.Infrastructure.Servisler;
 using Dumen.Istemci;
+using Microsoft.EntityFrameworkCore;
 using SkiaSharp;
 
 namespace Dumen.Tests;
@@ -22,7 +23,7 @@ public class EkTestleri
         public Task<string> IndirmeAdresiAsync(string yol, CancellationToken ct = default) => Task.FromResult(Kok + yol);
         public Task<long?> BoyutAsync(string yol, CancellationToken ct = default) =>
             Task.FromResult<long?>(Dosyalar.TryGetValue(yol, out var d) ? d.Icerik.Length : null);
-        public Task SilAsync(string yol, CancellationToken ct = default) { Dosyalar.Remove(yol); return Task.CompletedTask; }
+        public Task SilAsync(IReadOnlyCollection<string> yollar, CancellationToken ct = default) { foreach (var y in yollar) Dosyalar.Remove(y); return Task.CompletedTask; }
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken ct)
         {
@@ -175,6 +176,68 @@ public class EkTestleri
     }
 
     [Fact]
+    public async Task Proje_silinince_her_seyi_ve_dosyalari_silinir_diger_proje_kalir()
+    {
+        var (t, g, _, ag) = await HazirlaAsync();
+        var depo = new BellekDepo();
+        t.Depo = depo;
+        var s = Servis(t, depo);
+        var p = (await t.Projeler.ListeleAsync()).Single().Id;
+        var kalan = await t.Projeler.KaydetAsync(new ProjeKaydetDto { Kod = "K", Ad = "Kalan" });
+        var kg = await t.Gorevler.KaydetAsync(new GorevKaydetDto { ProjeId = kalan, Baslik = "Kalan görev" });
+        await s.YukleAsync(g, "a.txt", [1]);
+        await s.YukleAsync(ag, "b.txt", [2]);
+        var kalanEk = await s.YukleAsync(kg, "c.txt", [3]);
+        await t.Detay.YorumEkleAsync(g, "yorum");
+        await t.Detay.MaddeEkleAsync(g, "madde");
+        await t.Detay.KilometretasiEkleAsync(p, "taş", DateTime.Today);
+        await t.Gorevler.SilAsync(ag); // önceden silinen görevin dosyası da depoda kalmamalı
+
+        // Üye silemez
+        await t.GirisAsync("ali");
+        await Should.ThrowAsync<YetkiYokException>(() => t.Projeler.SilAsync(p));
+        await t.GirisAsync("ben");
+        (await t.Projeler.ListeleAsync()).Count.ShouldBe(2);
+
+        await t.Projeler.SilAsync(p);
+
+        (await t.Projeler.ListeleAsync(arsivDahil: true)).Single().Id.ShouldBe(kalan);
+        (await t.Gorevler.GetirAsync(g)).ShouldBeNull();
+        depo.Dosyalar.Count.ShouldBe(1);
+        (await s.IndirAsync(kalanEk.Id)).Icerik.ShouldBe([3]);
+        await Should.ThrowAsync<InvalidOperationException>(() => t.Detay.GeriYukleAsync(ag)); // silinen projeye görev geri gelmez
+        await Should.ThrowAsync<InvalidOperationException>(() => t.Projeler.SilAsync(p));
+
+        await using var db = t.Db.CreateDbContext();
+        db.Gorevler.IgnoreQueryFilters().Where(x => x.ProjeId == p).ShouldAllBe(x => x.SilindiMi);
+        db.Yorumlar.IgnoreQueryFilters().ShouldAllBe(x => x.SilindiMi);
+        db.KontrolListesiMaddeleri.IgnoreQueryFilters().ShouldAllBe(x => x.SilindiMi);
+        db.Kilometretaslari.IgnoreQueryFilters().ShouldAllBe(x => x.SilindiMi);
+        db.ProjeUyeleri.IgnoreQueryFilters().Where(x => x.ProjeId == p).ShouldAllBe(x => x.SilindiMi);
+        db.IsAkisiDurumlari.IgnoreQueryFilters().Where(x => x.ProjeId == p).ShouldAllBe(x => x.SilindiMi);
+        db.Ekler.Count().ShouldBe(1);
+
+        // Silinen projenin kodu yeniden kullanılabilir
+        (await t.Projeler.KaydetAsync(new ProjeKaydetDto { Kod = "P", Ad = "Yeni" })).ShouldNotBe(p);
+    }
+
+    [Fact]
+    public async Task Baska_ekibin_projesi_silinemez_ve_depo_hatasi_silmeyi_bozmaz()
+    {
+        var (t, g, _, _) = await HazirlaAsync();
+        var p = (await t.Projeler.ListeleAsync()).Single().Id;
+        await Servis(t, new BellekDepo()).YukleAsync(g, "a.txt", [1]);
+        var ekip = t.Oturum.EkipId!.Value;
+
+        await t.Ekip.KurAsync("Diğer ekip");
+        await Should.ThrowAsync<InvalidOperationException>(() => t.Projeler.SilAsync(p));
+
+        await t.Ekip.EkibeGecAsync(ekip);
+        await t.Projeler.SilAsync(p); // t.Depo kapalı, dosya silmek hata verir
+        (await t.Projeler.ListeleAsync(arsivDahil: true)).ShouldBeEmpty();
+    }
+
+    [Fact]
     public async Task Depo_ayarlanmadiysa_ve_dosya_cok_buyukse_yuklenmez()
     {
         var (t, g, _, _) = await HazirlaAsync();
@@ -260,7 +323,7 @@ public class EkTestleri
         (await depo.IndirmeAdresiAsync("ekip-1/gorev-2/a.webp")).ShouldBe("https://abc.supabase.co/storage/v1/object/sign/ekler/a?token=t2");
         (await depo.BoyutAsync("ekip-1/gorev-2/a.webp")).ShouldBe(7);
         (await depo.BoyutAsync("yok")).ShouldBeNull();
-        await depo.SilAsync("ekip-1/gorev-2/a.webp");
+        await depo.SilAsync(["ekip-1/gorev-2/a.webp"]);
 
         const string kok = "https://abc.supabase.co/storage/v1/";
         sahte.Istekler.Select(i => i.Istek).ShouldBe([

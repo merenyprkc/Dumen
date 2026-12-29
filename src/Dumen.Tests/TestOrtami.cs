@@ -2,6 +2,7 @@ using Dumen.Application.Dto;
 using Dumen.Application.Oturum;
 using Dumen.Application.Servisler;
 using Dumen.Domain.Varliklar;
+using Dumen.Infrastructure.Dosyalar;
 using Dumen.Infrastructure.Servisler;
 using Dumen.Infrastructure.Veri;
 using Microsoft.AspNetCore.Identity;
@@ -41,7 +42,8 @@ internal sealed class TestOrtami
     public SahteEposta Eposta { get; } = new();
     public KimlikServisi Kimlik => new(Db, Hasher, Oturum, Eposta);
     public EkipServisi Ekip => new(Db, Oturum);
-    public ProjeServisi Projeler => new(Db, Oturum);
+    public IDosyaDeposu Depo { get; set; } = new KapaliDepo();
+    public ProjeServisi Projeler => new(Db, Oturum, Depo);
     public GorevServisi Gorevler => new(Db, Oturum);
     public GorevDetayServisi Detay => new(Db, Oturum);
     public PanelServisi Panel => new(Db, Oturum);

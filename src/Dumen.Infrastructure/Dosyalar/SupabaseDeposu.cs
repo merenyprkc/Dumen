@@ -38,6 +38,8 @@ public sealed record DepoAyari(string? Adres, string? Anahtar, string Klasor = "
 public sealed class SupabaseDeposu(DepoAyari ayar, HttpClient http, ILogger<SupabaseDeposu>? log = null) : IDosyaDeposu
 {
     private const int IndirmeSuresiSaniye = 120;
+    /// <summary>Tek istekte silinen en çok dosya.</summary>
+    private const int EnCokSilinen = 500;
 
     public bool Hazir => ayar.Adres is not null && ayar.Anahtar is not null;
 
@@ -80,12 +82,15 @@ public sealed class SupabaseDeposu(DepoAyari ayar, HttpClient http, ILogger<Supa
         return $"{ayar.Adres}/storage/v1{json.RootElement.GetProperty(alan).GetString()}";
     }
 
-    public async Task SilAsync(string yol, CancellationToken ct = default)
+    public async Task SilAsync(IReadOnlyCollection<string> yollar, CancellationToken ct = default)
     {
-        using var istek = Istek(HttpMethod.Delete, $"object/{ayar.Klasor}");
-        istek.Content = JsonContent.Create(new { prefixes = new[] { yol } });
-        using var cevap = await http.SendAsync(istek, ct);
-        if (!cevap.IsSuccessStatusCode) throw await HataAsync(cevap, null);
+        foreach (var parca in yollar.Chunk(EnCokSilinen))
+        {
+            using var istek = Istek(HttpMethod.Delete, $"object/{ayar.Klasor}");
+            istek.Content = JsonContent.Create(new { prefixes = parca });
+            using var cevap = await http.SendAsync(istek, ct);
+            if (!cevap.IsSuccessStatusCode) throw await HataAsync(cevap, null);
+        }
     }
 
     private async Task KlasorAcAsync(CancellationToken ct)
@@ -137,5 +142,5 @@ public sealed class KapaliDepo : IDosyaDeposu
     public Task<string> YuklemeAdresiAsync(string yol, CancellationToken ct = default) => throw Hata();
     public Task<string> IndirmeAdresiAsync(string yol, CancellationToken ct = default) => throw Hata();
     public Task<long?> BoyutAsync(string yol, CancellationToken ct = default) => throw Hata();
-    public Task SilAsync(string yol, CancellationToken ct = default) => throw Hata();
+    public Task SilAsync(IReadOnlyCollection<string> yollar, CancellationToken ct = default) => throw Hata();
 }

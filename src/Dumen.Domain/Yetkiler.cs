@@ -31,7 +31,7 @@ public static class Yetkiler
         (AltEkipYonet, "Alt ekip oluşturma ve düzenleme", "Ekip"),
         (RolYonet, "Rol oluşturma ve yetkilerini ayarlama", "Ekip"),
         (ProjeOlustur, "Proje oluşturma", "Proje"),
-        (ProjeAyarYonet, "Proje ayarları, üyeler ve arşivleme", "Proje"),
+        (ProjeAyarYonet, "Proje ayarları, üyeler, arşivleme ve silme", "Proje"),
         (ButceGor, "Bütçe ve saatlik ücret görme", "Proje"),
         (GorevDuzenle, "Görev ekleme, düzenleme ve atama", "Görev"),
         (GorevDurumDegistir, "Görev durumunu değiştirme", "Görev"),

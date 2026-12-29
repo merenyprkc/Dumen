@@ -2,13 +2,17 @@ using Dumen.Application.Dto;
 using Dumen.Application.Oturum;
 using Dumen.Application.Servisler;
 using Dumen.Domain;
+using Dumen.Domain.Ortak;
 using Dumen.Domain.Varliklar;
 using Dumen.Infrastructure.Veri;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace Dumen.Infrastructure.Servisler;
 
-public sealed class ProjeServisi(IDbContextFactory<DumenDbContext> fabrika, IOturum oturum) : IProjeServisi
+public sealed class ProjeServisi(
+    IDbContextFactory<DumenDbContext> fabrika, IOturum oturum, IDosyaDeposu depo,
+    ILogger<ProjeServisi>? log = null) : IProjeServisi
 {
     public async Task<IReadOnlyList<ProjeOzetDto>> ListeleAsync(bool arsivDahil = false, CancellationToken ct = default)
     {
@@ -38,7 +42,7 @@ public sealed class ProjeServisi(IDbContextFactory<DumenDbContext> fabrika, IOtu
         var ekipId = oturum.EkipGerekli();
         await using var db = await fabrika.CreateDbContextAsync(ct);
         var kod = dto.Kod.Trim().ToUpperInvariant();
-        if (await db.Projeler.IgnoreQueryFilters().AnyAsync(p => p.EkipId == ekipId && p.Kod == kod && p.Id != dto.Id, ct))
+        if (await db.Projeler.IgnoreQueryFilters().AnyAsync(p => !p.SilindiMi && p.EkipId == ekipId && p.Kod == kod && p.Id != dto.Id, ct))
             throw new ArgumentException($"'{kod}' kodlu başka bir proje zaten var.");
 
         Proje proje;
@@ -147,5 +151,36 @@ public sealed class ProjeServisi(IDbContextFactory<DumenDbContext> fabrika, IOtu
         var proje = await db.Projeler.SingleAsync(p => p.Id == id, ct);
         proje.ArsivMi = arsiv;
         await db.SaveChangesAsync(ct);
+    }
+
+    public async Task SilAsync(int id, CancellationToken ct = default)
+    {
+        oturum.YetkiGerekli(Yetkiler.ProjeAyarYonet);
+        await using var db = await fabrika.CreateDbContextAsync(ct);
+        var proje = await db.Projeler.SingleAsync(p => p.Id == id, ct);
+
+        // Daha önce tek tek silinmiş görevler de alınır: geri yüklenebilsinler diye dosyaları depoda duruyor.
+        // Filtre kapalı, çünkü silen kişi görmediği görevleri de silmeli; proje yukarıda ekibe göre denetlendi.
+        var gorevIdleri = db.Gorevler.IgnoreQueryFilters().Where(g => g.ProjeId == id).Select(g => g.Id);
+        var ekler = await db.Ekler.Where(e =>
+            (e.IliskiliTur == IliskiliTur.Gorev && gorevIdleri.Contains(e.IliskiliId))
+            || (e.IliskiliTur == IliskiliTur.Proje && e.IliskiliId == id)).ToListAsync(ct);
+
+        List<VarlikTabani> silinecekler =
+        [
+            proje, .. ekler,
+            .. await db.Gorevler.IgnoreQueryFilters().Where(g => g.ProjeId == id && !g.SilindiMi).ToListAsync(ct),
+            .. await db.Yorumlar.IgnoreQueryFilters().Where(y => gorevIdleri.Contains(y.GorevId) && !y.SilindiMi).ToListAsync(ct),
+            .. await db.KontrolListesiMaddeleri.IgnoreQueryFilters().Where(m => gorevIdleri.Contains(m.GorevId) && !m.SilindiMi).ToListAsync(ct),
+            .. await db.ProjeUyeleri.Where(u => u.ProjeId == id).ToListAsync(ct),
+            .. await db.IsAkisiDurumlari.Where(d => d.ProjeId == id).ToListAsync(ct),
+            .. await db.Kilometretaslari.Where(k => k.ProjeId == id).ToListAsync(ct),
+        ];
+        foreach (var varlik in silinecekler) varlik.SilindiMi = true;
+        await db.SaveChangesAsync(ct); // hepsi tek işlemde: yarım silinmiş proje kalmaz
+
+        if (ekler.Count == 0) return;
+        try { await depo.SilAsync(ekler.Select(e => e.DepolamaYolu).ToList(), CancellationToken.None); }
+        catch (Exception ex) { log?.LogWarning(ex, "Silinen projenin ({Proje}) {Sayi} dosyası depodan silinemedi", id, ekler.Count); }
     }
 }

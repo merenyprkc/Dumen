@@ -11,7 +11,7 @@ namespace Dumen.WinForms.Moduller;
 
 /// <summary>
 /// Projeler ekranı: başlık, arama ve "Yeni proje"; durum filtreleri; proje kartları.
-/// Karta tıklayınca proje açılır, sağ tıkla düzenleme ve arşivleme seçenekleri çıkar.
+/// Karta tıklayınca proje açılır, sağ tıkla düzenleme, arşivleme ve silme seçenekleri çıkar.
 /// Hiç proje yoksa kullanıcıyı ilk projesine yönlendiren karşılama kartı gösterilir.
 /// </summary>
 public sealed class ProjeListesiModulu : XtraUserControl, IYenilenebilir
@@ -209,7 +209,9 @@ public sealed class ProjeListesiModulu : XtraUserControl, IYenilenebilir
         menu.Items.Add(new ToolStripSeparator());
         var arsiv = menu.Items.Add(p.ArsivMi ? "Arşivden çıkar" : "Arşive kaldır", null, async (_, _) => await ArsivleAsync(p, !p.ArsivMi));
         arsiv.Enabled = DuzenleyebilirMi;
-        if (!p.ArsivMi) arsiv.ForeColor = Marka.Bordo;
+        var sil = menu.Items.Add("Projeyi sil…", null, async (_, _) => await SilAsync(p));
+        sil.Enabled = DuzenleyebilirMi;
+        sil.ForeColor = Marka.Bordo;
         menu.Show(kart, konum);
     }
 
@@ -222,6 +224,25 @@ public sealed class ProjeListesiModulu : XtraUserControl, IYenilenebilir
             await YukleAsync();
             Bildirim.Goster(FindForm()!, arsivle ? $"\"{p.Ad}\" arşive kaldırıldı." : $"\"{p.Ad}\" arşivden çıkarıldı.",
                 async () => { await _projeler.ArsivleAsync(p.Id, !arsivle); await YukleAsync(); });
+        }
+        catch (Exception ex)
+        {
+            Program.HataGoster(ex);
+        }
+    }
+
+    /// <summary>Silme geri alınamaz, bu yüzden önce onay istenir; onay penceresinde "Hayır" seçili gelir.</summary>
+    private async Task SilAsync(ProjeOzetDto p)
+    {
+        var icerik = p.GorevSayisi > 0 ? $"İçindeki {p.GorevSayisi} görev, yorumlar ve dosyalar da silinir." : "Projeye ait her şey silinir.";
+        var oneri = p.ArsivMi ? "" : "\n\nYalnızca listeden kaldırmak istiyorsan bunun yerine arşive kaldırabilirsin.";
+        if (XtraMessageBox.Show(FindForm(), $"\"{p.Ad}\" projesi silinsin mi? {icerik} Bu geri alınamaz.{oneri}", "Projeyi sil",
+                MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+        try
+        {
+            await _projeler.SilAsync(p.Id);
+            await YukleAsync();
+            Bildirim.Goster(FindForm()!, $"\"{p.Ad}\" silindi.");
         }
         catch (Exception ex)
         {

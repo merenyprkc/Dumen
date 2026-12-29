@@ -104,6 +104,8 @@ public interface IProjeServisi
     Task<ProjeDetayDto?> GetirAsync(int id, CancellationToken ct = default);
     Task<int> KaydetAsync(ProjeKaydetDto dto, CancellationToken ct = default);
     Task ArsivleAsync(int id, bool arsiv, CancellationToken ct = default);
+    /// <summary>Projeyi görevleri, yorumları ve dosyalarıyla birlikte siler. Uygulamadan geri alınamaz.</summary>
+    Task SilAsync(int id, CancellationToken ct = default);
     /// <summary>Proje formundaki açılır listeler: aktif kullanıcılar ve portföyler.</summary>
     Task<ProjeSecenekleri> SecenekleriGetirAsync(CancellationToken ct = default);
     Task<IReadOnlyList<ProjeUyeDto>> UyeleriGetirAsync(int projeId, CancellationToken ct = default);
@@ -231,7 +233,7 @@ public interface IDosyaDeposu
     Task<string> IndirmeAdresiAsync(string yol, CancellationToken ct = default);
     /// <summary>Dosyanın boyutu; depoda yoksa null.</summary>
     Task<long?> BoyutAsync(string yol, CancellationToken ct = default);
-    Task SilAsync(string yol, CancellationToken ct = default);
+    Task SilAsync(IReadOnlyCollection<string> yollar, CancellationToken ct = default);
 }
 
 /// <summary>Resmi küçültüp WebP'ye çevirir.</summary>

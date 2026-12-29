@@ -105,7 +105,7 @@ public sealed partial class EkKayitServisi(
 
     private async Task DepodanSilAsync(string yol)
     {
-        try { await depo.SilAsync(yol, CancellationToken.None); }
+        try { await depo.SilAsync([yol], CancellationToken.None); }
         catch (Exception ex) { log?.LogWarning(ex, "Dosya depodan silinemedi: {Yol}", yol); }
     }
 

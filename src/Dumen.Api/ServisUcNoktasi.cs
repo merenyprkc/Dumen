@@ -39,6 +39,17 @@ public static class ServisUcNoktasi
     public static bool GirisMi(HttpContext c) =>
         Metotlar.TryGetValue($"{c.GetRouteValue("servis")}/{c.GetRouteValue("metot")}", out var m) && m.GirisGerekmez;
 
+    /// <summary>İstek, e-posta gönderten şifre kodu isteği mi? (daha sıkı sınırlanır)</summary>
+    public static bool KodIstegiMi(HttpContext c) =>
+        GirisMi(c) && c.GetRouteValue("metot") is nameof(IKimlikServisi.SifreKoduGonderAsync);
+
+    /// <summary>Sınır dolunca: kod isteklerinde ne kadar bekleneceği ayrıca söylenir.</summary>
+    public static async ValueTask SinirDolduAsync(HttpContext c)
+    {
+        if (KodIstegiMi(c))
+            await Hata(429, HataTuru.IslemYapilamadi, "Çok fazla kod istendi. Bir saat sonra tekrar dene.").ExecuteAsync(c);
+    }
+
     public static async Task<IResult> CalistirAsync(
         string servis, string metot, HttpContext http, VeritabaniHazirligi hazirlik, ILoggerFactory gunluk)
     {

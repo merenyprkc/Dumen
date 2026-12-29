@@ -23,6 +23,8 @@ public sealed partial class KimlikServisi(
     private const int KodDenemeSiniri = 5;
     private const int GunlukKodSiniri = 5;
     private static readonly TimeSpan KodAraligi = TimeSpan.FromMinutes(1);
+    /// <summary>Aynı anda gelen istekler gönderim sınırını aşamasın diye kodlar sırayla oluşturulur.</summary>
+    private static readonly SemaphoreSlim KodSirasi = new(1, 1);
     private const string KodHatali = "Kod hatalı ya da süresi dolmuş. E-postandaki son kodu yaz ya da yeni kod iste.";
     private const string GirisHatali = "E-posta, kullanıcı adı ya da şifre hatalı. Hesabın yoksa aşağıdan \"Kaydol\"a tıkla.";
 
@@ -118,6 +120,19 @@ public sealed partial class KimlikServisi(
 
         var kod = RandomNumberGenerator.GetInt32(1_000_000).ToString("D6");
         var ozet = hasher.HashPassword(new Kullanici(), kod); // hesap yokken de hesaplanır, cevap süresi aynı kalsın
+        await KodSirasi.WaitAsync(ct);
+        try
+        {
+            await KodOlusturAsync(kullaniciAdi, kod, ozet, ct);
+        }
+        finally
+        {
+            KodSirasi.Release();
+        }
+    }
+
+    private async Task KodOlusturAsync(string kullaniciAdi, string kod, string ozet, CancellationToken ct)
+    {
         await using var db = await fabrika.CreateDbContextAsync(ct);
         if (await HesapBulAsync(db, kullaniciAdi, ct) is not { } k) return;
 

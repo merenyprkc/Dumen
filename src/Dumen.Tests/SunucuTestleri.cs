@@ -267,6 +267,18 @@ public sealed class SunucuTestleri : IDisposable
     }
 
     [Fact]
+    public async Task Kod_istekleri_ayni_anda_gelse_de_bir_eposta_gider_ve_adres_basina_sinirlanir()
+    {
+        var b = Yeni();
+        await b.KaydolAsync("ben");
+        var cevaplar = Enumerable.Range(0, 10).Select(_ => Task.Run(() => Yeni().Kimlik.SifreKoduGonderAsync("ben")));
+        await Task.WhenAll(cevaplar);
+        _eposta.Gidenler.Count.ShouldBe(1);
+        (await Should.ThrowAsync<InvalidOperationException>(() => b.Kimlik.SifreKoduGonderAsync("ben"))).Message.ShouldContain("Bir saat sonra");
+        await b.GirAsync("ben"); // giriş bu sınırdan etkilenmez
+    }
+
+    [Fact]
     public async Task Giris_siniri_sahte_adres_basligiyla_asilamaz()
     {
         var http = _sunucu.CreateClient();

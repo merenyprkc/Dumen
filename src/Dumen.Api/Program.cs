@@ -34,7 +34,15 @@ builder.Services.AddResponseCompression(o => o.EnableForHttps = true);
 builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    o.AddPolicy(ServisUcNoktasi.GirisSiniri, c => RateLimitPartition.GetFixedWindowLimiter(
+    o.OnRejected = (c, _) => ServisUcNoktasi.SinirDolduAsync(c.HttpContext);
+    o.AddPolicy(ServisUcNoktasi.GirisSiniri, c => ServisUcNoktasi.KodIstegiMi(c)
+        // Tek kişi günlük e-posta hakkını bitiremesin ve başkalarına toplu e-posta gönderemesin
+        ? RateLimitPartition.GetFixedWindowLimiter("kod:" + IstemciAdresi.Bul(c), _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 10,
+            Window = TimeSpan.FromHours(1),
+        })
+        : RateLimitPartition.GetFixedWindowLimiter(
         ServisUcNoktasi.GirisMi(c) ? IstemciAdresi.Bul(c) : "",
         anahtar => new FixedWindowRateLimiterOptions
         {
